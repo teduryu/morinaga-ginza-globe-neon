@@ -1,4 +1,4 @@
-import { SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
+import { SPHERE_R, SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
 import { addCylinderBetween, addTubePath, basisFromNormal, makeStar2D } from '../core/geometry.js';
 
 /**
