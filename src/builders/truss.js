@@ -1,5 +1,5 @@
 import { SPHERE_R, SPHERE_CY } from '../constants.js';
-import { addCylinderBetween, addAngleBeamBetween, addTubePath } from '../core/geometry.js';
+import { spherePt, addCylinderBetween, addAngleBeamBetween, addTubePath, basisFromNormal } from '../core/geometry.js';
 
 /**
  * Builds the 6-legged splayed support truss pedestal, tapered concrete piers,

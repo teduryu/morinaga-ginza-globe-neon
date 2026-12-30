@@ -60,19 +60,19 @@ async function init() {
   const { gPinion } = buildLowerTrussAndMaintenance(ctx);
   const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx);
   const {
-    gBandNeon, gBandHW, bandInsulators, bandBolts, bandBoots,
+    gBandNeon, gBandHW, bandInsList, bandBootList,
     rimRed, letterWhite, letterYellow,
   } = buildRotatingLetteringBand(ctx, glyphPaths);
   const buildingCtrl = buildFujikoshiBuilding(ctx);
 
   // Instanced ultra-close-up hardware (porcelain insulators, hex bolts, electrode boots)
   buildHardwareInstances(gHW, instInsulators, instBolts, instBoots, mats);
-  buildHardwareInstances(gBandHW, bandInsulators, bandBolts, bandBoots, mats);
+  buildHardwareInstances(gBandHW, bandInsList, [], bandBootList, mats);
 
   // Update hardware statistics HUD
-  document.getElementById('stat-ins').textContent = (instInsulators.length + bandInsulators.length).toLocaleString();
-  document.getElementById('stat-blt').textContent = (instBolts.length + bandBolts.length).toLocaleString();
-  document.getElementById('stat-boot').textContent = (instBoots.length + bandBoots.length).toLocaleString();
+  document.getElementById('stat-ins').textContent = (instInsulators.length + bandInsList.length).toLocaleString();
+  document.getElementById('stat-blt').textContent = instBolts.length.toLocaleString();
+  document.getElementById('stat-boot').textContent = (instBoots.length + bandBootList.length).toLocaleString();
   document.getElementById('stat-neon').textContent = Math.round(totalNeonMeters).toLocaleString() + ' m';
 
   // Camera & flasher controllers
