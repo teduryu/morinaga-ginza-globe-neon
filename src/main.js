@@ -142,12 +142,6 @@ async function init() {
   document.querySelectorAll('.env-btn').forEach((b) => {
     b.addEventListener('click', () => applyEnv(b.dataset.env));
   });
-  document.querySelectorAll('.cam-btn').forEach((b) => {
-    b.addEventListener('click', () => {
-      if (!camCtrl.setPreset(b.dataset.cam)) return;
-      document.querySelectorAll('.cam-btn').forEach((x) => x.classList.toggle('active', x === b));
-    });
-  });
   document.querySelectorAll('.palette-btn').forEach((b) => {
     b.addEventListener('click', () => applyPaletteMode(b.dataset.palette));
   });
@@ -199,6 +193,9 @@ async function init() {
   layerMap.forEach(([id, fn]) => document.getElementById(id).addEventListener('change', fn));
 
   const panel = document.getElementById('control-panel');
+  if (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) {
+    panel.classList.add('hidden');
+  }
   document.getElementById('btn-toggle-panel').addEventListener('click', () => {
     panel.classList.toggle('hidden');
   });
