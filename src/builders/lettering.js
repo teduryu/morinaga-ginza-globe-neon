@@ -1,0 +1,231 @@
+import { SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
+import { addCylinderBetween, addTubePath } from '../core/geometry.js';
+
+/**
+ * Builds the equatorial rotating box-lattice ring truss and 1950s Morinaga
+ * hand-crafted flared-wedge channel letters with 2-3 tier glass-bent red neon.
+ */
+export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
+  const {
+    gBand, mats, makeNeonMaterial, addNeonTube,
+    bandNeonMeshes, bandHWMeshes,
+  } = ctx;
+  const bandInsulators = [];
+  const bandBolts = [];
+  const bandBoots = [];
+
+// =========================================================================
+  // 5. EQUATORIAL ROTATING LETTER BAND (3D CURVED CHANNEL LETTERS + HARDWARE)
+  // =========================================================================
+  const gBandNeon = new THREE.Group();
+  const gBandHW = new THREE.Group();
+  gBand.add(gBandNeon, gBandHW);
+
+  const rCarrier = BAND_R - 0.34;
+  const yRailTop = SPHERE_CY + 0.68;
+  const yRailBot = SPHERE_CY - 0.68;
+  const yTrackTop = SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
+  const yTrackBot = SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
+  const rimRed = makeNeonMaterial(NEON_PALETTE.yellow, NEON_PALETTE.red);
+  const letterWhite = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.deepRed);
+  const letterYellow = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.yellow);
+
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI * 0.5 + Math.PI * 0.25;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    addTubePath(gBandHW, [new THREE.Vector3(0.44 * ca, SPHERE_CY + 0.08, 0.44 * sa), new THREE.Vector3(3.2 * ca, SPHERE_CY + 0.08, 3.2 * sa), new THREE.Vector3(rCarrier * ca, yRailTop, rCarrier * sa)], 0.026, mats.hvWire, false, 5, 2);
+    addCylinderBetween(gBand, new THREE.Vector3(0.44 * ca, SPHERE_CY - 0.12, 0.44 * sa), new THREE.Vector3(rCarrier * ca, yRailBot, rCarrier * sa), 0.045, 0.040, mats.steelDark, 6);
+  }
+  for (const yr of [yRailTop, yRailBot]) {
+    const rPts = [];
+    for (let i = 0; i < 64; i++) {
+      const a = (i * Math.PI * 2) / 64;
+      rPts.push(new THREE.Vector3(rCarrier * Math.cos(a), yr, rCarrier * Math.sin(a)));
+    }
+    addTubePath(gBand, rPts, 0.048, mats.steelDark, true, 8, 1.2);
+  }
+  // Upper & lower 3D box-lattice rotating ring trusses behind flat channel letters (彰国社4枚目写真完全準拠)
+  const rInTr = BAND_R - 0.95, rOutTr = BAND_R - 0.30, nSegTr = 36;
+  for (const yTr of [SPHERE_CY - 1.05, SPHERE_CY + 1.05]) {
+    for (const [rC, dyC] of [[rInTr, -0.14], [rInTr, 0.14], [rOutTr, -0.14], [rOutTr, 0.14]]) {
+      const cPts = [];
+      for (let i = 0; i < nSegTr; i++) {
+        const a = (i * Math.PI * 2) / nSegTr;
+        cPts.push(new THREE.Vector3(rC * Math.cos(a), yTr + dyC, rC * Math.sin(a)));
+      }
+      addTubePath(gBand, cPts, 0.026, mats.steelDark, true, 5, 1.0);
+    }
+    for (let i = 0; i < nSegTr; i++) {
+      const a0 = (i * Math.PI * 2) / nSegTr, a1 = (((i + 1) % nSegTr) * Math.PI * 2) / nSegTr;
+      const ca0 = Math.cos(a0), sa0 = Math.sin(a0), ca1 = Math.cos(a1), sa1 = Math.sin(a1);
+      addCylinderBetween(gBand, new THREE.Vector3(rInTr * ca0, yTr - 0.14, rInTr * sa0), new THREE.Vector3(rOutTr * ca0, yTr - 0.14, rOutTr * sa0), 0.018, 0.018, mats.steelDark, 4);
+      addCylinderBetween(gBand, new THREE.Vector3(rInTr * ca0, yTr + 0.14, rInTr * sa0), new THREE.Vector3(rOutTr * ca0, yTr + 0.14, rOutTr * sa0), 0.018, 0.018, mats.steelDark, 4);
+      addCylinderBetween(gBand, new THREE.Vector3(rOutTr * ca0, yTr - 0.14, rOutTr * sa0), new THREE.Vector3(rOutTr * ca0, yTr + 0.14, rOutTr * sa0), 0.018, 0.018, mats.steelDark, 4);
+      addCylinderBetween(gBand, new THREE.Vector3(rOutTr * ca0, yTr - 0.14, rOutTr * sa0), new THREE.Vector3(rOutTr * ca1, yTr + 0.14, rOutTr * sa1), 0.016, 0.016, mats.steelDark, 4);
+      addCylinderBetween(gBand, new THREE.Vector3(rInTr * ca0, yTr + 0.14, rInTr * sa0), new THREE.Vector3(rOutTr * ca1, yTr + 0.14, rOutTr * sa1), 0.016, 0.016, mats.steelDark, 4);
+    }
+  }
+  for (let i = 0; i < nSegTr; i++) {
+    const a = (i * Math.PI * 2) / nSegTr, ca = Math.cos(a), sa = Math.sin(a);
+    addCylinderBetween(gBand, new THREE.Vector3(rOutTr * ca, SPHERE_CY - 1.05, rOutTr * sa), new THREE.Vector3(rOutTr * ca, SPHERE_CY + 1.05, rOutTr * sa), 0.022, 0.022, mats.steelDark, 5);
+  }
+  for (const yt of [yTrackTop, yTrackBot]) {
+    const tPts = [];
+    for (let i = 0; i < 64; i++) {
+      const a = (i * Math.PI * 2) / 64;
+      tPts.push(new THREE.Vector3((SPHERE_R + 0.08) * Math.cos(a), yt, (SPHERE_R + 0.08) * Math.sin(a)));
+    }
+    addTubePath(gBand, tPts, 0.042, mats.steelDark, true, 8, 1.2);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI * 2) / 16;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (const [yt, yr] of [[yTrackTop, yRailTop], [yTrackBot, yRailBot]]) {
+      addCylinderBetween(gBand, new THREE.Vector3((SPHERE_R + 0.08) * ca, yt, (SPHERE_R + 0.08) * sa), new THREE.Vector3(rCarrier * ca, yr, rCarrier * sa), 0.040, 0.036, mats.steelDark, 6);
+      addCylinderBetween(gBand, new THREE.Vector3((SPHERE_R + 0.08) * ca, yt - 0.075, (SPHERE_R + 0.08) * sa), new THREE.Vector3((SPHERE_R + 0.08) * ca, yt + 0.075, (SPHERE_R + 0.08) * sa), 0.085, 0.085, mats.steelDark, 10);
+    }
+  }
+
+  // Band-local hardware arrays
+  const bandInsList = [];
+  const bandBootList = [];
+
+  function cylPt(th, y, r) {
+    return new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th));
+  }
+
+  function addCurvedChannelLetter(glyph, thCenter, charW, charH, neonPair, yOffset = 0) {
+    // Flat polygonal tangent-plane channel letter + crisp white front outline rim lip (彰国社屋上写真完全準拠)
+    const rFront = BAND_R;
+    const rBack = BAND_R - 0.26;
+    const rNeon = BAND_R + 0.042;
+    const cy = SPHERE_CY + yOffset;
+    const nOut = new THREE.Vector3(Math.cos(thCenter), 0, Math.sin(thCenter));
+    const tRight = new THREE.Vector3(-Math.sin(thCenter), 0, Math.cos(thCenter));
+    const planePt = (xn, yn, rv) => new THREE.Vector3(
+      nOut.x * rv + tRight.x * (xn * charW),
+      cy + yn * charH,
+      nOut.z * rv + tRight.z * (xn * charW)
+    );
+
+    for (const sh of glyph.shapes) {
+      const outer = sh.outer.slice().reverse().map(([x, y]) => [-x, y]);
+      const holes = sh.holes.map(h => h.slice().reverse().map(([x, y]) => [-x, y]));
+
+      const contour = outer.map(([x, y]) => new THREE.Vector2(x, y));
+      const holeVecs = holes.map(h => h.map(([x, y]) => new THREE.Vector2(x, y)));
+      const faces = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
+
+      const all2D = contour.concat(...holeVecs);
+      const posF = [], posB = [], idxF = [], idxB = [];
+      for (const v of all2D) {
+        const pf = planePt(v.x, v.y, rFront);
+        const pb = planePt(v.x, v.y, rBack);
+        posF.push(pf.x, pf.y, pf.z);
+        posB.push(pb.x, pb.y, pb.z);
+      }
+      for (const [a, b, c] of faces) {
+        idxF.push(a, c, b);
+        idxB.push(a, b, c);
+      }
+      const geoF = new THREE.BufferGeometry();
+      geoF.setAttribute('position', new THREE.Float32BufferAttribute(posF, 3));
+      geoF.setIndex(idxF);
+      geoF.computeVertexNormals();
+      gBand.add(new THREE.Mesh(geoF, mats.letterFace));
+
+      const geoB = new THREE.BufferGeometry();
+      geoB.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3));
+      geoB.setIndex(idxB);
+      geoB.computeVertexNormals();
+      gBand.add(new THREE.Mesh(geoB, mats.letterBox));
+
+      const allRings = [outer, ...holes];
+      for (let ri = 0; ri < allRings.length; ri++) {
+        const ring = allRings[ri];
+        const sPos = [], sIdx = [], rimPts = [];
+        for (let i = 0; i < ring.length; i++) {
+          const [x0, y0] = ring[i];
+          const [x1, y1] = ring[(i + 1) % ring.length];
+          const p0f = planePt(x0, y0, rFront + 0.062);
+          const p1f = planePt(x1, y1, rFront + 0.062);
+          const p0b = planePt(x0, y0, rBack);
+          const p1b = planePt(x1, y1, rBack);
+          rimPts.push(p0f);
+          const base = sPos.length / 3;
+          sPos.push(p0f.x, p0f.y, p0f.z, p1f.x, p1f.y, p1f.z, p1b.x, p1b.y, p1b.z, p0b.x, p0b.y, p0b.z);
+          sIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        const geoS = new THREE.BufferGeometry();
+        geoS.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+        geoS.setIndex(sIdx);
+        geoS.computeVertexNormals();
+        gBand.add(new THREE.Mesh(geoS, mats.letterBox));
+        addTubePath(gBand, rimPts, 0.020, mats.letterBox, true, 4, 1.0);
+      }
+    }
+
+    for (const lpRaw of (glyph.neon_loops || [])) {
+      if (lpRaw.length < 3) continue;
+      const nPts = lpRaw.slice().reverse().map(([x, y]) => planePt(-x, y, rNeon));
+      addNeonTube(gBandNeon, nPts, 0.015, neonPair, true, 1.1);
+      let acc = 0;
+      for (let i = 0; i < nPts.length; i++) {
+        const pA = nPts[i], pB = nPts[(i + 1) % nPts.length];
+        acc += pA.distanceTo(pB);
+        if (acc >= 0.55) {
+          acc = 0;
+          bandInsList.push({ pos: pA.clone().addScaledVector(nOut, -0.042), normal: nOut.clone(), height: 0.042 });
+        }
+      }
+      const p0 = nPts[0], p1 = nPts[1];
+      bandBootList.push({ pos: p0, normal: nOut.clone(), tangent: p1.clone().sub(p0).normalize() });
+    }
+  }
+
+  // [char, advanceWt, glyphWWt, heightScale, yOffset, neonPair]
+  const layout = [
+    ['森', 1.00, 1.00, 1.06,  0.00, letterWhite], ['永', 1.00, 1.00, 1.06,  0.00, letterWhite],
+    ['ミ', 0.44, 0.56, 0.44,  0.72, letterWhite], ['ル', 0.44, 0.56, 0.44,  0.00, letterWhite], ['ク', 0.44, 0.56, 0.44, -0.72, letterWhite],
+    ['キ', 1.02, 1.02, 1.04,  0.00, letterWhite], ['ャ', 0.84, 0.84, 0.86,  0.02, letterWhite], ['ラ', 0.96, 0.96, 1.04,  0.00, letterWhite],
+    ['メ', 0.96, 0.96, 1.04,  0.00, letterWhite], ['ル', 0.96, 0.96, 1.04,  0.00, letterWhite],
+    ['森', 1.00, 1.00, 1.06,  0.00, letterYellow], ['永', 1.00, 1.00, 1.06,  0.00, letterYellow],
+    ['ミ', 0.44, 0.56, 0.44,  0.72, letterYellow], ['ル', 0.44, 0.56, 0.44,  0.00, letterYellow], ['ク', 0.44, 0.56, 0.44, -0.72, letterYellow],
+    ['チ', 0.96, 0.96, 1.04,  0.00, letterYellow], ['ョ', 0.84, 0.84, 0.86,  0.02, letterYellow], ['コ', 0.94, 0.94, 1.04,  0.00, letterYellow],
+    ['レ', 0.94, 0.94, 1.04,  0.00, letterYellow], ['ー', 0.78, 0.82, 0.92,  0.00, letterYellow], ['ト', 0.92, 0.92, 1.04,  0.00, letterYellow],
+  ];
+  const totalW = layout.reduce((s, it) => s + it[1], 0);
+  const circ = 2 * Math.PI * BAND_R;
+  const slotScale = (circ * 0.97) / totalW;
+  const gapRad = (circ * 0.03) / layout.length / BAND_R;
+
+  let curTh = Math.PI * 0.96;
+  for (const [ch, advWt, gwWt, hSc, yOff, np] of layout) {
+    const charW = gwWt * slotScale * 0.93;
+    const charH = LETTER_H * hSc;
+    const dTh = (advWt * slotScale) / BAND_R + gapRad;
+    const thC = curTh - dTh * 0.5;
+    if (ch === '★') {
+      const sPts = makeStar2D(0.62);
+      const pc = cylPt(thC, SPHERE_CY, BAND_R);
+      const nc = new THREE.Vector3(Math.cos(thC), 0, Math.sin(thC));
+      const { u, v } = basisFromNormal(nc);
+      addTubePath(gBand, sPts.map(([x, y]) => pc.clone().addScaledVector(u, x).addScaledVector(v, y)), 0.032, mats.steelDark, true, 6, 1.4);
+      addNeonTube(gBandNeon, sPts.map(([x, y]) => pc.clone().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(nc, 0.055)), 0.020, np, true, 1.4);
+    } else if (GLYPH_PATHS[ch]) {
+      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, np, yOff);
+      const caC = Math.cos(thC), saC = Math.sin(thC);
+      addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yRailBot, rCarrier * saC), new THREE.Vector3(rCarrier * caC, yRailTop, rCarrier * saC), 0.028, 0.028, mats.steelDark, 6);
+      for (const yrB of [yRailBot, yRailTop]) {
+        addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yrB, rCarrier * saC), new THREE.Vector3((BAND_R - 0.21) * caC, yrB, (BAND_R - 0.21) * saC), 0.024, 0.024, mats.steelDark, 6);
+      }
+    }
+    curTh -= dTh;
+  }
+
+  return {
+    gBandNeon, gBandHW, bandInsulators, bandBolts, bandBoots,
+    rimRed, letterWhite, letterYellow,
+  };
+}

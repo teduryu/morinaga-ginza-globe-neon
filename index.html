@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>銀座・森永地球儀ネオン（1953年）高精細3Dインタラクティブビューア</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050814; font-family: 'Inter', 'Hiragino Sans', 'Noto Sans JP', sans-serif; color: #e2e8f0; }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #viewport:active { cursor: grabbing; }
+  .glass { background: rgba(9, 14, 28, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.22); }
+  .btn-chip { transition: all 0.16s ease; }
+  .btn-chip.active { background: rgba(251, 191, 36, 0.22); border-color: rgba(251, 191, 36, 0.85); color: #fef08a; }
+  .scroll-thin::-webkit-scrollbar { width: 5px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+</style>
+</head>
+<body>
+<div id="viewport"></div>
+
+<!-- Top-Left Title & Live Telemetry -->
+<div class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[calc(100vw-5rem)] pointer-events-none">
+  <div class="glass rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto">
+    <div class="flex items-center gap-2">
+      <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+      <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100">銀座・森永地球儀ネオン（1953年通常期）</h1>
+    </div>
+    <p class="text-[11px] text-slate-400 mt-0.5">球体直径 36尺(10.91m) / 地上高 140尺(42.4m) / 銀座不二越ビル＋地球儀ネオン</p>
+    <div class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-slate-300 font-mono">
+      <span>碍子: <strong id="stat-ins" class="text-amber-300">-</strong></span>
+      <span>ボルト: <strong id="stat-blt" class="text-sky-300">-</strong></span>
+      <span>電極ブーツ: <strong id="stat-boot" class="text-rose-300">-</strong></span>
+      <span>トランス: <strong id="stat-tx" class="text-emerald-300">250</strong></span>
+      <span>ネオン管: <strong id="stat-neon-m" class="text-fuchsia-300">-</strong></span>
+    </div>
+  </div>
+</div>
+
+<!-- Top-Right Toggle Button -->
+<div class="fixed top-3 right-3 z-30 flex gap-2">
+  <button id="btn-toggle-panel" class="glass rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/80 shadow-lg">
+    設定パネル
+  </button>
+</div>
+
+<!-- Right Control Panel -->
+<aside id="control-panel" class="fixed top-14 right-3 bottom-16 z-20 w-72 sm:w-80 glass rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-thin flex flex-col gap-3.5 text-xs">
+  <!-- Lighting Mode -->
+  <section>
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">時間帯・照明モード / 光学表現</div>
+    <div class="grid grid-cols-3 gap-1.5">
+      <button data-env="night" class="env-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium">夜景</button>
+      <button data-env="dusk" class="env-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 font-medium">夕景</button>
+      <button data-env="day" class="env-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 font-medium">昼間検査</button>
+    </div>
+    <div class="flex items-center gap-2 mt-2">
+      <span class="text-[11px] text-slate-400 w-16">ブルーム</span>
+      <input id="rng-bloom" type="range" min="0.0" max="2.0" step="0.05" value="1.15" class="flex-1 accent-amber-400" />
+      <span id="lbl-bloom" class="font-mono text-[11px] w-9 text-right">1.15</span>
+    </div>
+  </section>
+
+  <!-- Camera Presets -->
+  <section>
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">視点プリセット（超近接対応）</div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button data-cam="bldg" class="cam-btn btn-chip active col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 text-center font-medium">銀座不二越ビル全景（地上見上げ）</button>
+      <button data-cam="ginza" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">銀座四丁目見上げ</button>
+      <button data-cam="front" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">正面全景</button>
+      <button data-cam="caramel" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">文字帯近接（表）</button>
+      <button data-cam="choco" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">文字帯近接（裏）</button>
+      <button data-cam="truss" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">下部トラス＆金物</button>
+      <button data-cam="spire" class="cam-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">頂部尖塔＆星装飾</button>
+      <button data-cam="slipring" class="cam-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 text-center">中心軸スリップリング＆駆動機構</button>
+      <button data-cam="macro" class="cam-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 text-center">超近接：碍子・電極・配線</button>
+      <button data-cam="maint" class="cam-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 text-center">保守歩廊・制御盤＆250台トランス</button>
+      <button data-cam="gear" class="cam-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 text-center">回転リングギア＆鉄骨リベット接合</button>
+    </div>
+  </section>
+
+  <!-- Color Palette Mode (Official Photo vs 1954 7-Color Spec) -->
+  <section>
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">ネオン配色考証</div>
+    <div class="grid grid-cols-1 gap-1.5">
+      <button data-palette="photo" class="palette-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium text-left">公式写真準拠（白球・赤道赤文字・黄星）</button>
+      <button data-palette="seven" class="palette-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 text-left">1954文献7色考証（多色点滅）</button>
+    </div>
+  </section>
+
+  <!-- Flasher Pattern -->
+  <section>
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">ネオン点滅（フラッシャー回路）</div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button data-flash="all" class="flash-btn btn-chip active col-span-2 rounded-lg border border-slate-700 px-2 py-1.5 font-medium">全点灯</button>
+      <button data-flash="cam" class="flash-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5">機械式カム点滅（1953実機考証）</button>
+      <button data-flash="showa" class="flash-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5">昭和ウェーブ</button>
+      <button data-flash="lat" class="flash-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5">緯線ウェーブ</button>
+      <button data-flash="meridian" class="flash-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5">経線スイープ</button>
+      <button data-flash="off" class="flash-btn btn-chip col-span-2 rounded-lg border border-slate-700 px-2 py-1.5">消灯（ガラス管・配線確認）</button>
+    </div>
+  </section>
+
+  <!-- Rotation Controls -->
+  <section>
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">赤道文字帯 回転機構</span>
+      <label class="inline-flex items-center gap-1.5 cursor-pointer">
+        <input id="chk-rotate" type="checkbox" checked class="accent-amber-400" />
+        <span>回転ON</span>
+      </label>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] text-slate-400 w-10">速度</span>
+      <input id="rng-speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 accent-amber-400" />
+      <span id="lbl-speed" class="font-mono text-[11px] w-9 text-right">1.0x</span>
+    </div>
+  </section>
+
+  <!-- Layer Toggles -->
+  <section>
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">構造・金物レイヤー表示</div>
+    <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-[11px]">
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-building" type="checkbox" checked class="accent-amber-400" />銀座不二越ビル（地上8階・屋上塔屋・看板）</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-truss" type="checkbox" checked class="accent-amber-400" />下部トラス架台</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-sphere" type="checkbox" checked class="accent-amber-400" />球体フレーム</label>
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-shell" type="checkbox" checked class="accent-amber-400" />球体金属外板（密閉シェル・点検孔）</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-stars" type="checkbox" checked class="accent-amber-400" />星型装飾</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-band" type="checkbox" checked class="accent-amber-400" />赤道文字帯</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-spire" type="checkbox" checked class="accent-amber-400" />頂部尖塔</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-neon" type="checkbox" checked class="accent-amber-400" />ネオン管・発光</label>
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-hw" type="checkbox" checked class="accent-amber-400" />超近接金物（碍子・ボルト・電極ブーツ・配線）</label>
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-maint" type="checkbox" checked class="accent-amber-400" />保守動線・250台トランス・制御盤</label>
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-wire" type="checkbox" class="accent-sky-400" />ワイヤーフレーム表示</label>
+      <label class="flex items-center gap-1.5 cursor-pointer col-span-2"><input id="lyr-weather" type="checkbox" checked class="accent-amber-400" />経年ウェザリング（塗装ムラ・雨染み）</label>
+    </div>
+  </section>
+
+  <!-- Grounded Historical Specs -->
+  <section class="border-t border-slate-700/70 pt-2.5">
+    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">一次資料 確定諸元（1953年）</div>
+    <dl class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+      <dt class="text-slate-400">設置場所</dt><dd class="text-right">銀座5丁目 不二越ビル屋上</dd>
+      <dt class="text-slate-400">運用期間</dt><dd class="text-right">1953年4月〜1983年</dd>
+      <dt class="text-slate-400">設計 / 施工</dt><dd class="text-right">横山操 / 朝日電装</dd>
+      <dt class="text-slate-400">球体直径</dt><dd class="text-right font-mono">36尺（10.91 m / 公称12m）</dd>
+      <dt class="text-slate-400">塔高 / 地上高</dt><dd class="text-right font-mono">49尺（14.85 m）/ 140尺</dd>
+      <dt class="text-slate-400">回転文字</dt><dd class="text-right">ミルクキャラメル / ミルクチョコレート</dd>
+      <dt class="text-slate-400">ネオン総延長</dt><dd class="text-right font-mono">約 3,000 m</dd>
+      <dt class="text-slate-400">使用鋼材 / 総重量</dt><dd class="text-right font-mono">約 50 t / 約 40 t</dd>
+      <dt class="text-slate-400">トランス / 電力</dt><dd class="text-right font-mono">250台 / 50 kW</dd>
+      <dt class="text-slate-400">耐風圧設計</dt><dd class="text-right font-mono">70 m/s</dd>
+    </dl>
+    <div class="mt-2.5 pt-2 border-t border-slate-800/90">
+      <div class="text-[10px] font-semibold text-slate-400 mb-1">ネオン7色（電気学会雑誌 1954年 確定）</div>
+      <div class="flex flex-wrap gap-1 text-[10px]">
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ff1a12;box-shadow:0 0 6px #ff1a12"></i>濃赤</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ff4626;box-shadow:0 0 6px #ff4626"></i>赤</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#33b8ff;box-shadow:0 0 6px #33b8ff"></i>青</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#1d52ff;box-shadow:0 0 6px #1d52ff"></i>濃青</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#fff8e8;box-shadow:0 0 6px #fff8e8"></i>白</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ffdc2e;box-shadow:0 0 6px #ffdc2e"></i>黄</span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#24ff66;box-shadow:0 0 6px #24ff66"></i>緑</span>
+      </div>
+      <p class="text-[10px] text-slate-400 leading-relaxed mt-1.5">
+        一次写真照合：森永当時パンフレット『全國に輝くネオンサイン』・森永ミュージアム公式写真・彰国社『建築写真文庫75 看板と広告塔』屋上近接写真に基づき、金属外板張り密閉球殻（点検孔付き）・正六角形6本脚トラス＋台形コンクリート基礎台・多角形平坦箱文字（明色縁取り・立体ラチス回転環・★区切りなし・裏面「森永ミルクチョコレート」）・1重傾き5芒星ネオンを完全再現。「球体金属外板」をOFFにすると内部の回転ギア・250台トランスを透視可能。<br/>
+        保守・電気設備：日本サイン協会『ネオン設備点検基準』（タラップ・回転梯子・換気口付き点滅器盤・分電盤・接地線）および15kV 200V 50Hz巻線式ネオントランス規格（160VA/7.7kg × 実数250台＝約40〜50kVA）に基づき分散配置を工学的考証で再現。耐風圧70m/s対応の回転リングギア・ガイドローラー群・リベット留めガセットプレート・ターンバックル筋違も昭和28年鋼構造工法に基づき実装。
+      </p>
+    </div>
+  </section>
+</aside>
+
+<!-- Bottom Operation Hint -->
+<div class="fixed bottom-3 left-3 z-20 glass rounded-lg px-3 py-1.5 text-[11px] text-slate-300 pointer-events-none">
+  ドラッグ: 回転 ／ Shift+ドラッグ・右ドラッグ・2本指: 平行移動 ／ ホイール・ピンチ: ズーム（超近接可）
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

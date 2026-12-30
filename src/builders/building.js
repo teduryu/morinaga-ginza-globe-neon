@@ -1,0 +1,400 @@
+/**
+ * Builds the 8-story Ginza Fujikoshi Building (1953, height 91 shaku / 27.6 m)
+ * grounded in archival daytime & nighttime photographs of Ginza 5-5-4.
+ */
+export function buildFujikoshiBuilding(ctx) {
+  const { gBuilding, renderer } = ctx;
+
+// =========================================================================
+  // GINZA FUJIKOSHI BUILDING (銀座不二越ビル — 一次資料準拠・干渉解消＆ちらつき根絶版)
+  // ビル中心 (+2.0, -2.0) に配置し、右奥2段塔屋と地球儀・回転ネオンの干渉を完全解消
+  // =========================================================================
+  // Smooth mipmap-friendly 1950s architectural concrete/tile texture (zero moiré shimmer!)
+  const tileCan = document.createElement('canvas');
+  tileCan.width = 512; tileCan.height = 512;
+  const tctx = tileCan.getContext('2d');
+  tctx.fillStyle = '#c8c2b6';
+  tctx.fillRect(0, 0, 512, 512);
+  // Soft, low-contrast horizontal architectural course bands & subtle concrete tonal variation
+  const tw = 64, th = 32;
+  for (let row = 0; row < 512 / th; row++) {
+    const off = (row % 2) * (tw * 0.5);
+    for (let col = -1; col < 512 / tw + 1; col++) {
+      const v = 194 + ((row * 13 + col * 23) % 9) - 4;
+      tctx.fillStyle = `rgb(${v + 3},${v},${v - 7})`;
+      tctx.fillRect(col * tw + off + 2, row * th + 2, tw - 3, th - 3);
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    const gx = (i * 71) % 512;
+    const grd = tctx.createLinearGradient(gx, 0, gx, 512);
+    grd.addColorStop(0, 'rgba(68,62,54,0.06)');
+    grd.addColorStop(0.5, 'rgba(68,62,54,0.015)');
+    grd.addColorStop(1, 'rgba(68,62,54,0.05)');
+    tctx.fillStyle = grd;
+    tctx.fillRect(gx, 0, 14 + (i % 10), 512);
+  }
+  const tileTex = new THREE.CanvasTexture(tileCan);
+  tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+  tileTex.repeat.set(2, 3);
+  tileTex.generateMipmaps = true;
+  tileTex.minFilter = THREE.LinearMipmapLinearFilter;
+  tileTex.magFilter = THREE.LinearFilter;
+  tileTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  // Mipmapped architectural window textures with baked mullions (zero sub-pixel line blinking when zoomed out!)
+  function makeWinTex(cols, rows, isLit) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    if (isLit) {
+      g.addColorStop(0.0, '#726046');
+      g.addColorStop(0.20, '#ffeab8');
+      g.addColorStop(0.58, '#ffd68e');
+      g.addColorStop(0.86, '#c4985e');
+      g.addColorStop(1.0, '#5a4834');
+    } else {
+      g.addColorStop(0.0, '#141d2e');
+      g.addColorStop(0.5, '#0c1320');
+      g.addColorStop(1.0, '#090e18');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#1b2028';
+    const mw = 10;
+    for (let i = 0; i <= cols; i++) {
+      const x = Math.round((512 - mw) * (i / cols));
+      ctx.fillRect(x, 0, mw, 256);
+    }
+    for (let j = 0; j <= rows; j++) {
+      const y = Math.round((256 - mw) * (j / rows));
+      ctx.fillRect(0, y, 512, mw);
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.generateMipmaps = true;
+    tx.minFilter = THREE.LinearMipmapLinearFilter;
+    tx.magFilter = THREE.LinearFilter;
+    tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tx;
+  }
+  const frontWinLitTex = makeWinTex(4, 3, true);
+  const frontWinDarkTex = makeWinTex(4, 3, false);
+  const sideWinLitTex = makeWinTex(6, 2, true);
+  const sideWinDarkTex = makeWinTex(6, 2, false);
+
+  // 1F white marble fascia horizontal sign texture (山一證券 銀座営業所)
+  const fasCan = document.createElement('canvas');
+  fasCan.width = 1024; fasCan.height = 128;
+  const fctx = fasCan.getContext('2d');
+  fctx.fillStyle = '#eae5da';
+  fctx.fillRect(0, 0, 1024, 128);
+  fctx.fillStyle = '#252a33';
+  fctx.textAlign = 'center';
+  fctx.textBaseline = 'middle';
+  fctx.font = 'bold 58px "Hiragino Mincho ProN", "Yu Mincho", serif';
+  fctx.fillText('山 一 證 券   銀 座 営 業 所', 512, 66);
+  const fasTex = new THREE.CanvasTexture(fasCan);
+  fasTex.generateMipmaps = true;
+  fasTex.minFilter = THREE.LinearMipmapLinearFilter;
+  fasTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  // Iconic corner arch-topped vertical sign texture (山一證券銀座営業所)
+  const signCan = document.createElement('canvas');
+  signCan.width = 256; signCan.height = 2048;
+  const sctx = signCan.getContext('2d');
+  sctx.fillStyle = '#2b3038';
+  sctx.fillRect(0, 0, 256, 2048);
+  sctx.fillStyle = '#d4cec2';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.font = 'bold 138px "Hiragino Mincho ProN", "Yu Mincho", serif';
+  ['山', '一', '證', '券'].forEach((ch, idx) => {
+    sctx.fillText(ch, 128, 220 + idx * 245);
+  });
+  sctx.font = 'bold 94px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+  ['銀', '座', '営', '業', '所'].forEach((ch, idx) => {
+    sctx.fillText(ch, 128, 1245 + idx * 155);
+  });
+  const signTex = new THREE.CanvasTexture(signCan);
+  signTex.generateMipmaps = true;
+  signTex.minFilter = THREE.LinearMipmapLinearFilter;
+  signTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  const bldgWallMat = new THREE.MeshStandardMaterial({
+    map: tileTex,
+    color: 0xd0c9bc, roughness: 0.90, metalness: 0.02, envMapIntensity: 0.16
+  });
+  const bldgStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4048, roughness: 0.86, metalness: 0.06, envMapIntensity: 0.22
+  });
+  const bldgRoofMat = new THREE.MeshStandardMaterial({
+    color: 0x585c62, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.12
+  });
+  const bldgSpandrelMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1f27, roughness: 0.42, metalness: 0.18, envMapIntensity: 0.35
+  });
+  const bldgSashMat = new THREE.MeshStandardMaterial({
+    color: 0x1e232b, roughness: 0.68, metalness: 0.48, envMapIntensity: 0.28
+  });
+  const bldgWinDarkMat = new THREE.MeshStandardMaterial({
+    map: frontWinDarkTex, color: 0xffffff, roughness: 0.22, metalness: 0.22, envMapIntensity: 0.40
+  });
+  const bldgWinLitMat = new THREE.MeshStandardMaterial({
+    map: frontWinLitTex, emissiveMap: frontWinLitTex, emissive: 0xffd796, emissiveIntensity: 0.72,
+    roughness: 0.28, metalness: 0.04, envMapIntensity: 0.18
+  });
+  const bldgSideWinDarkMat = new THREE.MeshStandardMaterial({
+    map: sideWinDarkTex, color: 0xffffff, roughness: 0.22, metalness: 0.22, envMapIntensity: 0.40
+  });
+  const bldgSideWinLitMat = new THREE.MeshStandardMaterial({
+    map: sideWinLitTex, emissiveMap: sideWinLitTex, emissive: 0xffd796, emissiveIntensity: 0.72,
+    roughness: 0.28, metalness: 0.04, envMapIntensity: 0.18
+  });
+  const bldgFasciaMat = new THREE.MeshStandardMaterial({
+    map: fasTex, emissiveMap: fasTex, emissive: 0xffeacc, emissiveIntensity: 0.28,
+    roughness: 0.58, metalness: 0.03, envMapIntensity: 0.16
+  });
+  const bldgFasciaPlainMat = new THREE.MeshStandardMaterial({
+    color: 0xe6e0d4, roughness: 0.62, metalness: 0.03, envMapIntensity: 0.16
+  });
+  const bldgSignFaceMat = new THREE.MeshStandardMaterial({
+    map: signTex, emissiveMap: signTex, emissive: 0xffe6bd, emissiveIntensity: 0.38,
+    roughness: 0.64, metalness: 0.06, envMapIntensity: 0.15
+  });
+  const bldgSignBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x262b33, roughness: 0.76, metalness: 0.14, envMapIntensity: 0.18
+  });
+  const bldgSignNeonMat = new THREE.MeshStandardMaterial({
+    color: 0xfffcf2, emissive: 0xfff4d6, emissiveIntensity: 0.86,
+    roughness: 0.15, metalness: 0.0
+  });
+  const bldgWalkMat = new THREE.MeshStandardMaterial({
+    color: 0x282d35, roughness: 0.95, metalness: 0.02, envMapIntensity: 0.10
+  });
+  const bldgSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x2b313b, roughness: 0.72, metalness: 0.62, envMapIntensity: 0.30
+  });
+
+  let gBldgFineSash;
+  (function buildFujikoshiBuilding() {
+    const BX = 2.0, BZ = -2.0;
+    const BLDG_W = 18.0, BLDG_D = 17.6, BLDG_H = 27.6;
+
+    gBldgFineSash = new THREE.Group();
+    gBuilding.add(gBldgFineSash);
+
+    function addBBox(w, h, d, x, y, z, mat, parentGrp = gBuilding) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      parentGrp.add(m);
+      return m;
+    }
+    function addBCyl(p0, p1, r, mat, segs = 6) {
+      const v0 = new THREE.Vector3(p0[0], p0[1], p0[2]);
+      const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
+      const dir = new THREE.Vector3().subVectors(v1, v0);
+      const len = dir.length();
+      if (len < 1e-4) return;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs), mat);
+      m.position.copy(v0).addScaledVector(dir, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      gBuilding.add(m);
+      return m;
+    }
+
+    // Core mass stops at y = -0.10 so roof slab (y = -0.10..-0.005) has zero coplanarity
+    addBBox(BLDG_W, BLDG_H - 0.10, BLDG_D, BX, -13.85, BZ, bldgWallMat);
+    addBBox(BLDG_W - 0.72, 0.095, BLDG_D - 0.72, BX, -0.052, BZ, bldgRoofMat);
+    addBBox(BLDG_W + 0.16, 3.60, BLDG_D + 0.16, BX, -25.80, BZ, bldgStoneMat);
+    addBBox(30.0, 0.50, 28.0, BX, -BLDG_H - 0.25, BZ, bldgWalkMat);
+
+    // 1F bright white marble fascia band (y = -24.0..-22.65, zero overlap with stone plinth)
+    const fasMats = [bldgFasciaMat, bldgFasciaPlainMat, bldgFasciaPlainMat, bldgFasciaPlainMat, bldgFasciaMat, bldgFasciaPlainMat];
+    const fasMesh = new THREE.Mesh(new THREE.BoxGeometry(BLDG_W + 0.28, 1.35, BLDG_D + 0.28), fasMats);
+    fasMesh.position.set(BX, -23.325, BZ);
+    gBuilding.add(fasMesh);
+
+    // Non-overlapping parapet walls (y = 0..1.10) + coping (y = 1.10..1.24) + drip cornice (y = -0.30..-0.14)
+    const parT = 0.36;
+    addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ + BLDG_D * 0.5 - parT * 0.5, bldgWallMat);
+    addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ - BLDG_D * 0.5 + parT * 0.5, bldgWallMat);
+    addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX + BLDG_W * 0.5 - parT * 0.5, 0.55, BZ, bldgWallMat);
+    addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX - BLDG_W * 0.5 + parT * 0.5, 0.55, BZ, bldgWallMat);
+    addBBox(BLDG_W + 0.26, 0.14, BLDG_D + 0.26, BX, 1.17, BZ, bldgWallMat);
+    addBBox(BLDG_W + 0.20, 0.16, BLDG_D + 0.20, BX, -0.22, BZ, bldgWallMat);
+
+    // 3-bar tubular rooftop parapet safety guardrail
+    const rxP = BLDG_W * 0.5 - 0.18, rzP = BLDG_D * 0.5 - 0.18;
+    const perim = [[BX - rxP, BZ + rzP], [BX + rxP, BZ + rzP], [BX + rxP, BZ - rzP], [BX - rxP, BZ - rzP]];
+    [1.46, 1.76, 2.06].forEach(yrH => {
+      for (let ci = 0; ci < 4; ci++) {
+        const c0 = perim[ci], c1 = perim[(ci + 1) % 4];
+        addBCyl([c0[0], yrH, c0[1]], [c1[0], yrH, c1[1]], 0.032, bldgSteelMat, 6);
+      }
+    });
+    for (let ci = 0; ci < 4; ci++) {
+      const c0 = perim[ci], c1 = perim[(ci + 1) % 4];
+      for (let k = 0; k < 11; k++) {
+        const u = k / 10;
+        const px = c0[0] * (1 - u) + c1[0] * u;
+        const pz = c0[1] * (1 - u) + c1[1] * u;
+        addBCyl([px, 1.24, pz], [px, 2.08, pz], 0.032, bldgSteelMat, 6);
+      }
+    }
+
+    // ---- FRONT (+Z, Harumi-dori): 3-bay dark modernist curtain-wall glazing ----
+    const z0F = BZ + BLDG_D * 0.5;
+    const frontBayX = [BX - 5.05, BX, BX + 5.05];
+    const frontBayW = 4.50;
+    addBBox(15.4, 22.1, 0.06, BX, -11.45, z0F + 0.06, bldgSpandrelMat);
+    [-8.30, -2.52, 2.52, 8.30].forEach(pxOff => {
+      const pw = Math.abs(pxOff) > 5.0 ? 1.40 : 0.52;
+      addBBox(pw, 22.1, 0.22, BX + pxOff, -11.45, z0F + 0.15, bldgWallMat);
+    });
+    const frontLit = new Set([
+      '0,0','0,1','0,2','1,1','2,0','2,1','3,0','3,1','3,2',
+      '4,0','4,1','4,2','5,1','5,2','6,0'
+    ]);
+    for (let fl = 0; fl < 7; fl++) {
+      const yc = -20.95 + fl * 3.16;
+      const wh = 2.24;
+      frontBayX.forEach((xc, bi) => {
+        const isLit = frontLit.has(fl + ',' + bi);
+        addBBox(frontBayW, wh, 0.04, xc, yc, z0F + 0.14, isLit ? bldgWinLitMat : bldgWinDarkMat);
+        [-frontBayW * 0.5, -frontBayW * 0.25, 0, frontBayW * 0.25, frontBayW * 0.5].forEach(mx => {
+          addBBox(0.065, wh, 0.06, xc + mx, yc, z0F + 0.21, bldgSashMat, gBldgFineSash);
+        });
+        [-wh * 0.5, -wh * 0.22, wh * 0.24, wh * 0.5].forEach(my => {
+          addBBox(frontBayW, 0.065, 0.06, xc, yc + my, z0F + 0.21, bldgSashMat, gBldgFineSash);
+        });
+      });
+    }
+
+    // ---- RIGHT (+X, Suzuran-dori): Solid tiled wall + 2 columns of recessed 6-pane ribbon windows ----
+    const x0R = BX + BLDG_W * 0.5;
+    const sideBayZ = [BZ + 3.05, BZ - 2.65];
+    const sideBayW = 4.40;
+    const sideLit = new Set([
+      '0,0','0,1','1,0','1,1','2,1','3,0','3,1','4,0','4,1','5,0','5,1','6,1'
+    ]);
+    for (let fl = 0; fl < 7; fl++) {
+      const yc = -20.95 + fl * 3.16;
+      const wh = 1.36;
+      sideBayZ.forEach((zc, bi) => {
+        addBBox(0.06, wh + 0.14, sideBayW + 0.14, x0R + 0.05, yc, zc, bldgSashMat);
+        addBBox(0.22, 0.10, sideBayW + 0.24, x0R + 0.14, yc - wh * 0.5 - 0.12, zc, bldgWallMat);
+        const isLit = sideLit.has(fl + ',' + bi);
+        addBBox(0.04, wh, sideBayW, x0R + 0.12, yc, zc, isLit ? bldgSideWinLitMat : bldgSideWinDarkMat);
+        for (let k = 1; k < 6; k++) {
+          const mz = -sideBayW * 0.5 + sideBayW * (k / 6);
+          addBBox(0.05, wh, 0.055, x0R + 0.18, yc, zc + mz, bldgSashMat, gBldgFineSash);
+        }
+        addBBox(0.05, 0.055, sideBayW, x0R + 0.18, yc + 0.22, zc, bldgSashMat, gBldgFineSash);
+      });
+      // Small square stairwell landing window near rear-right edge
+      addBBox(0.06, 0.88, 0.88, x0R + 0.05, yc, BZ - 6.45, bldgSashMat);
+      addBBox(0.04, 0.72, 0.72, x0R + 0.12, yc, BZ - 6.45, (fl % 2 === 0) ? bldgWinLitMat : bldgWinDarkMat);
+    }
+
+    // ---- REAR (-Z) & LEFT (-X): Tiled masonry with recessed ribbon windows ----
+    const z0B = BZ - BLDG_D * 0.5;
+    const x0L = BX - BLDG_W * 0.5;
+    for (let fl = 0; fl < 7; fl++) {
+      const yc = -20.95 + fl * 3.16;
+      const wh = 1.45;
+      for (let bi = 0; bi < 4; bi++) {
+        const xc = BX - 6.15 + bi * 4.10;
+        addBBox(3.30, wh + 0.14, 0.06, xc, yc, z0B - 0.05, bldgSashMat);
+        addBBox(3.16, wh, 0.04, xc, yc, z0B - 0.12, ((fl + bi) % 3 === 0) ? bldgSideWinLitMat : bldgSideWinDarkMat);
+      }
+      sideBayZ.forEach((zc, bi) => {
+        addBBox(0.06, wh + 0.14, 4.40, x0L - 0.05, yc, zc, bldgSashMat);
+        addBBox(0.04, wh, 4.26, x0L - 0.12, yc, zc, ((fl + bi) % 2 === 0) ? bldgSideWinLitMat : bldgSideWinDarkMat);
+      });
+    }
+
+    // 1F Storefront glazing & cantilevered entrance canopy
+    frontBayX.forEach(xc => {
+      addBBox(4.20, 3.00, 0.04, xc, -25.80, z0F + 0.14, bldgWinLitMat);
+      addBBox(0.08, 3.00, 0.05, xc, -25.80, z0F + 0.20, bldgSashMat);
+    });
+    addBBox(12.8, 0.24, 1.40, BX, -24.12, z0F + 0.78, bldgStoneMat);
+
+    // ---- TWO-TIERED STEPPED ROOFTOP PENTHOUSE (r_min = 8.49m, 100% clear of globe & rotating neon!) ----
+    addBBox(4.80, 5.20, 2.40, 8.20, 2.60, -7.20, bldgWallMat);
+    addBBox(5.08, 0.18, 2.68, 8.20, 5.29, -7.20, bldgWallMat);
+    addBBox(3.60, 0.68, 0.08, 8.20, 4.05, -5.94, bldgWinDarkMat);
+    addBBox(0.08, 0.68, 0.95, 10.66, 4.05, -7.20, bldgWinDarkMat);
+    // Upper elevator machine-room tower (non-overlapping behind lower volume)
+    addBBox(3.60, 6.80, 2.06, 8.70, 3.40, -9.47, bldgStoneMat);
+    addBBox(3.84, 0.18, 2.30, 8.70, 6.89, -9.47, bldgWallMat);
+
+    // ---- EXTERIOR STEEL FIRE-ESCAPE STAIRCASE (rear-right +X edge) ----
+    for (let fl = 0; fl < 8; fl++) {
+      const yf = -22.55 + fl * 3.16;
+      addBBox(1.30, 0.12, 2.30, x0R + 0.68, yf, BZ - 6.85, bldgSteelMat);
+      addBCyl([x0R + 1.28, yf, BZ - 7.90], [x0R + 1.28, yf + 1.05, BZ - 7.90], 0.025, bldgSteelMat, 5);
+      addBCyl([x0R + 1.28, yf, BZ - 5.80], [x0R + 1.28, yf + 1.05, BZ - 5.80], 0.025, bldgSteelMat, 5);
+      addBCyl([x0R + 1.28, yf + 1.05, BZ - 7.90], [x0R + 1.28, yf + 1.05, BZ - 5.80], 0.032, bldgSteelMat, 6);
+      if (fl < 7) {
+        addBCyl([x0R + 0.98, yf, BZ - 5.90], [x0R + 0.98, yf + 3.16, BZ - 7.75], 0.045, bldgSteelMat, 5);
+        addBCyl([x0R + 0.38, yf, BZ - 5.90], [x0R + 0.38, yf + 3.16, BZ - 7.75], 0.045, bldgSteelMat, 5);
+      }
+    }
+
+    // ---- ICONIC CORNER ARCH-TOPPED VERTICAL SIGN (山一證券) + WHITE NEON BORDER ----
+    const sxSign = x0R + 0.22;
+    const szSign = z0F - 0.95;
+    const signMats = [bldgSignFaceMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat];
+    const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 23.6, 1.56), signMats);
+    signBox.position.set(sxSign, -10.45, szSign);
+    gBuilding.add(signBox);
+    const signCap = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.34, 24), bldgSignBodyMat);
+    signCap.rotation.z = Math.PI * 0.5;
+    signCap.position.set(sxSign, 1.35, szSign);
+    gBuilding.add(signCap);
+    addBCyl([sxSign + 0.21, -22.2, szSign + 0.74], [sxSign + 0.21, 1.35, szSign + 0.74], 0.032, bldgSignNeonMat, 6);
+    addBCyl([sxSign + 0.21, -22.2, szSign - 0.74], [sxSign + 0.21, 1.35, szSign - 0.74], 0.032, bldgSignNeonMat, 6);
+    for (let k = 0; k < 16; k++) {
+      const a0 = Math.PI * (k / 16);
+      const a1 = Math.PI * ((k + 1) / 16);
+      addBCyl(
+        [sxSign + 0.21, 1.35 + 0.74 * Math.sin(a0), szSign + 0.74 * Math.cos(a0)],
+        [sxSign + 0.21, 1.35 + 0.74 * Math.sin(a1), szSign + 0.74 * Math.cos(a1)],
+        0.032, bldgSignNeonMat, 6
+      );
+    }
+
+  })();
+
+  function updateEnv(mode) {
+    if (mode === 'night') {
+      bldgWinLitMat.emissiveIntensity = 0.72;
+      bldgSideWinLitMat.emissiveIntensity = 0.72;
+      bldgSignFaceMat.emissiveIntensity = 0.38;
+      bldgFasciaMat.emissiveIntensity = 0.28;
+      bldgSignNeonMat.emissiveIntensity = 0.86;
+    } else if (mode === 'dusk') {
+      bldgWinLitMat.emissiveIntensity = 0.48;
+      bldgSideWinLitMat.emissiveIntensity = 0.48;
+      bldgSignFaceMat.emissiveIntensity = 0.22;
+      bldgFasciaMat.emissiveIntensity = 0.16;
+      bldgSignNeonMat.emissiveIntensity = 0.85;
+    } else {
+      bldgWinLitMat.emissiveIntensity = 0.05;
+      bldgSideWinLitMat.emissiveIntensity = 0.05;
+      bldgSignFaceMat.emissiveIntensity = 0.02;
+      bldgFasciaMat.emissiveIntensity = 0.02;
+      bldgSignNeonMat.emissiveIntensity = 0.12;
+    }
+  }
+
+  function updateLOD(cameraRadius) {
+    if (gBldgFineSash) {
+      gBldgFineSash.visible = cameraRadius < 38.0;
+    }
+  }
+
+  return { updateEnv, updateLOD };
+}

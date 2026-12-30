@@ -1,0 +1,321 @@
+import { SPHERE_CY } from '../constants.js';
+
+/**
+ * Initializes the Three.js scene, camera, WebGLRenderer, procedural PMREM
+ * environment maps, scene lighting, and 4x MSAA + FXAA selective bloom pipeline.
+ */
+export function createRenderPipeline() {
+  let envMode = 'night';
+const container = document.getElementById('viewport');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050814);
+  scene.fog = new THREE.FogExp2(0x050814, 0.0042);
+
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.15, 450);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+  container.appendChild(renderer.domElement);
+
+  // Procedural PBR Environment Maps (IBL via PMREMGenerator) for realistic steel/copper/porcelain reflections
+  const envMaps = {};
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    function buildEnvMap(skyHex, groundHex, accent1, accent2, accentIntensity) {
+      const es = new THREE.Scene();
+      es.background = new THREE.Color(skyHex);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 24, 16),
+        new THREE.MeshBasicMaterial({ color: skyHex, side: THREE.BackSide })
+      );
+      es.add(dome);
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(18, 24),
+        new THREE.MeshBasicMaterial({ color: groundHex, side: THREE.DoubleSide })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -6;
+      es.add(floor);
+      const stripGeo = new THREE.PlaneGeometry(14, 4);
+      const s1 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: accent1, side: THREE.DoubleSide }));
+      s1.position.set(0, 6, -12);
+      es.add(s1);
+      const s2 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: accent2, side: THREE.DoubleSide }));
+      s2.position.set(12, 2, 4);
+      s2.rotation.y = -Math.PI / 2;
+      es.add(s2);
+      const s3 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: accentIntensity, side: THREE.DoubleSide }));
+      s3.position.set(-12, 4, 4);
+      s3.rotation.y = Math.PI / 2;
+      es.add(s3);
+      const tex = pmrem.fromScene(es, 0.045).texture;
+      dome.geometry.dispose(); floor.geometry.dispose(); stripGeo.dispose();
+      return tex;
+    }
+    envMaps.night = buildEnvMap(0x0b132b, 0x060912, 0x264b8a, 0x7c3f1c, 0x1d6b58);
+    envMaps.dusk  = buildEnvMap(0x2d2148, 0x141022, 0xff9a5c, 0x5c7cfa, 0xc06c84);
+    envMaps.day   = buildEnvMap(0xdce9f7, 0x7c8a99, 0xffffff, 0xfff3d6, 0xb8d4f5);
+    pmrem.dispose();
+    scene.environment = envMaps.night;
+  } catch (e) {
+    // Graceful fallback if PMREM is unavailable
+  }
+
+  // Lights (including dynamic neon bounce fill lights)
+  const hemiLight = new THREE.HemisphereLight(0x3b5998, 0x0b1020, 0.45);
+  scene.add(hemiLight);
+  const sunLight = new THREE.DirectionalLight(0xc7dcff, 0.65);
+  sunLight.position.set(18, 28, 22);
+  scene.add(sunLight);
+  const rimLight = new THREE.DirectionalLight(0x4f7cff, 0.35);
+  rimLight.position.set(-20, 12, -16);
+  scene.add(rimLight);
+  const neonCoreLight = new THREE.PointLight(0xffd27d, 2.2, 42, 1.5);
+  neonCoreLight.position.set(0, SPHERE_CY, 0);
+  scene.add(neonCoreLight);
+  const neonCoolBounce = new THREE.PointLight(0x38bdf8, 1.4, 30, 1.6);
+  neonCoolBounce.position.set(0, SPHERE_CY + 5.2, 0);
+  scene.add(neonCoolBounce);
+  const neonWarmBounce = new THREE.PointLight(0xff5e3a, 1.2, 26, 1.6);
+  neonWarmBounce.position.set(0, SPHERE_CY - 4.8, 0);
+  scene.add(neonWarmBounce);
+
+  // =========================================================================
+  // GPU MULTI-PASS SELECTIVE BLOOM PIPELINE (Self-contained Three.js r128)
+  // =========================================================================
+  let bloomStrength = 1.15;
+  let bloomReady = false;
+  let rtScene, rtBright, rtBlurA, rtBlurB;
+  let postScene, postCam, quadMesh;
+  let matBright, matBlur, matComposite;
+
+  function initBloomPipeline() {
+    try {
+      const pr = renderer.getPixelRatio();
+      const w = Math.max(2, Math.floor(window.innerWidth * pr));
+      const h = Math.max(2, Math.floor(window.innerHeight * pr));
+      const bw = Math.max(2, Math.floor(w / 2));
+      const bh = Math.max(2, Math.floor(h / 2));
+      const rtOpts = {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        stencilBuffer: false,
+      };
+      if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
+        rtScene = new THREE.WebGLMultisampleRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
+        rtScene.samples = 4;
+      } else {
+        rtScene = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
+      }
+      rtBright = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
+      rtBlurA  = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
+      rtBlurB  = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
+
+      const vertShader = `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `;
+      matBright = new THREE.ShaderMaterial({
+        uniforms: {
+          tDiffuse: { value: null },
+          uThreshold: { value: 0.90 },
+          uKnee: { value: 0.12 },
+        },
+        vertexShader: vertShader,
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform float uThreshold;
+          uniform float uKnee;
+          varying vec2 vUv;
+          void main() {
+            vec3 c = texture2D(tDiffuse, vUv).rgb;
+            float lum = max(max(c.r, c.g), c.b);
+            float soft = clamp((lum - uThreshold + uKnee) / (2.0 * uKnee), 0.0, 1.0);
+            soft = soft * soft;
+            float contrib = max(soft, step(uThreshold, lum));
+            vec3 bloomCol = c * contrib * smoothstep(uThreshold * 0.72, uThreshold + 0.35, lum);
+            gl_FragColor = vec4(bloomCol, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false,
+      });
+
+      matBlur = new THREE.ShaderMaterial({
+        uniforms: {
+          tDiffuse: { value: null },
+          uDirection: { value: new THREE.Vector2(1.0 / bw, 0.0) },
+        },
+        vertexShader: vertShader,
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform vec2 uDirection;
+          varying vec2 vUv;
+          void main() {
+            vec3 sum = texture2D(tDiffuse, vUv).rgb * 0.227027;
+            sum += texture2D(tDiffuse, vUv + uDirection * 1.384615).rgb * 0.316216;
+            sum += texture2D(tDiffuse, vUv - uDirection * 1.384615).rgb * 0.316216;
+            sum += texture2D(tDiffuse, vUv + uDirection * 3.230769).rgb * 0.070270;
+            sum += texture2D(tDiffuse, vUv - uDirection * 3.230769).rgb * 0.070270;
+            gl_FragColor = vec4(sum, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false,
+      });
+
+      matComposite = new THREE.ShaderMaterial({
+        uniforms: {
+          tScene: { value: rtScene.texture },
+          tBloom: { value: rtBlurB.texture },
+          uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
+          uStrength: { value: bloomStrength },
+          uVignette: { value: 0.22 },
+        },
+        vertexShader: vertShader,
+        fragmentShader: `
+          uniform sampler2D tScene;
+          uniform sampler2D tBloom;
+          uniform vec2 uTexel;
+          uniform float uStrength;
+          uniform float uVignette;
+          varying vec2 vUv;
+          float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+          void main() {
+            vec3 rgbM  = texture2D(tScene, vUv).rgb;
+            vec3 rgbNW = texture2D(tScene, vUv + vec2(-1.0, -1.0) * uTexel).rgb;
+            vec3 rgbNE = texture2D(tScene, vUv + vec2( 1.0, -1.0) * uTexel).rgb;
+            vec3 rgbSW = texture2D(tScene, vUv + vec2(-1.0,  1.0) * uTexel).rgb;
+            vec3 rgbSE = texture2D(tScene, vUv + vec2( 1.0,  1.0) * uTexel).rgb;
+            float lM = luma(rgbM), lNW = luma(rgbNW), lNE = luma(rgbNE), lSW = luma(rgbSW), lSE = luma(rgbSE);
+            float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+            float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+            vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+            float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
+            float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+            dir = clamp(dir * rcpDirMin, vec2(-4.0), vec2(4.0)) * uTexel;
+            vec3 rgbA = 0.5 * (texture2D(tScene, vUv + dir * (1.0/3.0 - 0.5)).rgb + texture2D(tScene, vUv + dir * (2.0/3.0 - 0.5)).rgb);
+            vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tScene, vUv + dir * -0.5).rgb + texture2D(tScene, vUv + dir * 0.5).rgb);
+            float lB = luma(rgbB);
+            vec3 base = (lB < lMin || lB > lMax) ? rgbA : rgbB;
+            vec3 bloom = texture2D(tBloom, vUv).rgb;
+            vec3 col = base + bloom * uStrength;
+            vec2 d = vUv - 0.5;
+            float vig = 1.0 - uVignette * dot(d, d) * 1.45;
+            col *= clamp(vig, 0.72, 1.0);
+            col = col / (vec3(1.0) + max(col - vec3(0.92), vec3(0.0)) * 0.35);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false,
+      });
+
+      postScene = new THREE.Scene();
+      postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      quadMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matComposite);
+      postScene.add(quadMesh);
+      bloomReady = true;
+    } catch (err) {
+      bloomReady = false;
+    }
+  }
+  initBloomPipeline();
+
+  function resizeBloomTargets() {
+    if (!bloomReady) return;
+    const pr = renderer.getPixelRatio();
+    const w = Math.max(2, Math.floor(window.innerWidth * pr));
+    const h = Math.max(2, Math.floor(window.innerHeight * pr));
+    const bw = Math.max(2, Math.floor(w / 2));
+    const bh = Math.max(2, Math.floor(h / 2));
+    rtScene.setSize(w, h);
+    rtBright.setSize(bw, bh);
+    rtBlurA.setSize(bw, bh);
+    rtBlurB.setSize(bw, bh);
+    if (matComposite && matComposite.uniforms.uTexel) matComposite.uniforms.uTexel.value.set(1 / w, 1 / h);
+  }
+
+  function renderFrame() {
+    const envBloomMult = envMode === 'day' ? 0.14 : (envMode === 'dusk' ? 0.78 : 1.0);
+    const effBloom = bloomStrength * envBloomMult;
+    if (!bloomReady || effBloom <= 0.01) {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+      return;
+    }
+    const bw = rtBright.width;
+    const bh = rtBright.height;
+    // 1. Main scene -> rtScene
+    renderer.setRenderTarget(rtScene);
+    renderer.render(scene, camera);
+    // 2. Bright pass -> rtBright
+    matBright.uniforms.tDiffuse.value = rtScene.texture;
+    matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : 0.90);
+    quadMesh.material = matBright;
+    renderer.setRenderTarget(rtBright);
+    renderer.render(postScene, postCam);
+    // 3. Separable Gaussian blur (2 passes: tight core + wide halation)
+    quadMesh.material = matBlur;
+    matBlur.uniforms.tDiffuse.value = rtBright.texture;
+    matBlur.uniforms.uDirection.value.set(1.35 / bw, 0.0);
+    renderer.setRenderTarget(rtBlurA);
+    renderer.render(postScene, postCam);
+
+    matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
+    matBlur.uniforms.uDirection.value.set(0.0, 1.35 / bh);
+    renderer.setRenderTarget(rtBlurB);
+    renderer.render(postScene, postCam);
+
+    matBlur.uniforms.tDiffuse.value = rtBlurB.texture;
+    matBlur.uniforms.uDirection.value.set(2.6 / bw, 0.0);
+    renderer.setRenderTarget(rtBlurA);
+    renderer.render(postScene, postCam);
+
+    matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
+    matBlur.uniforms.uDirection.value.set(0.0, 2.6 / bh);
+    renderer.setRenderTarget(rtBlurB);
+    renderer.render(postScene, postCam);
+
+    // 4. Composite -> screen
+    matComposite.uniforms.tScene.value = rtScene.texture;
+    matComposite.uniforms.tBloom.value = rtBlurB.texture;
+    matComposite.uniforms.uStrength.value = effBloom;
+    matComposite.uniforms.uVignette.value = envMode === 'day' ? 0.0 : (envMode === 'dusk' ? 0.14 : 0.22);
+    quadMesh.material = matComposite;
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  }
+
+  // Street-level reference grid beneath Ginza Fujikoshi Building (y = -27.6m)
+  const roofGrid = new THREE.GridHelper(56, 28, 0x334155, 0x1e293b);
+  roofGrid.position.y = -27.62;
+  scene.add(roofGrid);
+
+  return {
+    scene,
+    camera,
+    renderer,
+    envMaps,
+    lights: { hemiLight, sunLight, rimLight, neonCoreLight, neonCoolBounce, neonWarmBounce },
+    roofGrid,
+    renderFrame,
+    resize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeBloomTargets();
+    },
+    getBloomStrength: () => bloomStrength,
+    setBloomStrength: (v) => { bloomStrength = v; },
+    getEnvMode: () => envMode,
+    setEnvMode: (m) => { envMode = m; },
+  };
+}
