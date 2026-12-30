@@ -1,4 +1,4 @@
-import { N_MERIDIANS, NEON_PALETTE } from '../constants.js';
+import { NEON_PALETTE } from '../constants.js';
 
 /**
  * 1953 mechanical cam-drum flasher & wave/sweep neon circuit animation controller.
@@ -41,8 +41,7 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     let merSum = 0;
     meridianNeonGroups.forEach((item) => {
       let f = 1.0;
-      const phase = item.mIdx * 0.45 + item.track * 0.85;
-      if (flashMode === 'cam') {
+            if (flashMode === 'cam') {
         // 1953 Cam-Drum Contactor: alternating crisp meridian chases + full-flash climax
         if (camPhase >= 28) {
           f = (camStep % 2 === 0) ? 1.0 : 0.12;
@@ -52,13 +51,6 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
           const prevCh = (camStep + 5) % 6;
           f = (ch === activeCh) ? 1.0 : (ch === prevCh ? 0.65 : 0.10);
         }
-      } else if (flashMode === 'showa') {
-        f = 0.30 + 0.70 * Math.max(0, Math.sin(t * 2.6 - phase));
-      } else if (flashMode === 'meridian') {
-        const wave = ((t * 5.5 - item.mIdx - item.track * 0.6) % N_MERIDIANS + N_MERIDIANS) % N_MERIDIANS;
-        f = wave < 6 ? 1.0 : 0.15;
-      } else if (flashMode === 'lat') {
-        f = 0.25;
       }
       merSum += f;
       setPair(item.pair, f);
@@ -67,8 +59,7 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     let latSum = 0;
     latitudeNeonGroups.forEach((item) => {
       let f = 1.0;
-      const phase = item.lIdx * 0.65 + item.track * 0.9;
-      if (flashMode === 'cam') {
+            if (flashMode === 'cam') {
         // Pole-to-equator symmetrical cascade on 5-ring half-globe channels
         const symBand = item.lIdx < 5 ? item.lIdx : (9 - item.lIdx); // 0 (pole) -> 4 (near equator)
         const waveBand = (camStep + item.track) % 5;
@@ -77,10 +68,6 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
         } else {
           f = (symBand === waveBand || symBand === (waveBand + 4) % 5) ? 1.0 : 0.12;
         }
-      } else if (flashMode === 'showa' || flashMode === 'lat') {
-        f = 0.25 + 0.75 * Math.max(0, Math.sin(t * 3.2 - phase));
-      } else if (flashMode === 'meridian') {
-        f = 0.30;
       }
       latSum += f;
       setPair(item.pair, f);
@@ -90,8 +77,6 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
       let f = 1.0;
       if (flashMode === 'cam') {
         f = ((camStep + idx) % 3 !== 0) ? 1.0 : 0.18;
-      } else if (flashMode !== 'all') {
-        f = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 4.2 + idx * 0.9));
       }
       setPair(item.pair, f);
     });
