@@ -1,5 +1,5 @@
 import { SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
-import { addCylinderBetween, addTubePath } from '../core/geometry.js';
+import { addCylinderBetween, addTubePath, basisFromNormal, makeStar2D } from '../core/geometry.js';
 
 /**
  * Builds the equatorial rotating box-lattice ring truss and 1950s Morinaga
@@ -10,9 +10,6 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     gBand, mats, makeNeonMaterial, addNeonTube,
     bandNeonMeshes, bandHWMeshes,
   } = ctx;
-  const bandInsulators = [];
-  const bandBolts = [];
-  const bandBoots = [];
 
 // =========================================================================
   // 5. EQUATORIAL ROTATING LETTER BAND (3D CURVED CHANNEL LETTERS + HARDWARE)
@@ -225,7 +222,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   }
 
   return {
-    gBandNeon, gBandHW, bandInsulators, bandBolts, bandBoots,
+    gBandNeon, gBandHW, bandInsList, bandBootList,
     rimRed, letterWhite, letterYellow,
   };
 }
