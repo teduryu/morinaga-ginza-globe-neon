@@ -590,5 +590,5 @@ export function buildLowerTrussAndMaintenance(ctx) {
   gMaint.add(txInst, bushInst);
   document.getElementById('stat-tx').textContent = txSpecs.length.toLocaleString();
 
-  return { gPinion };
+  return { gPinion, rivetCount: rivetPositions.length };
 }
