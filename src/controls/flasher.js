@@ -7,7 +7,7 @@ export function createFlasherController(ctx) {
   const {
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
     rimRed, letterWhite, letterYellow, spireWhite, spireYellow,
-    neonCoolBounce, neonWarmBounce,
+    letterFaceMat, neonCoolBounce, neonWarmBounce,
   } = ctx;
   let flashMode = 'all';
 
@@ -84,6 +84,12 @@ const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     setPair(rimRed, flashMode === 'off' ? 0.0 : 1.0);
     setPair(letterWhite, flashMode === 'off' ? 0.0 : 1.0);
     setPair(letterYellow, flashMode === 'off' ? 0.0 : 1.0);
+    if (letterFaceMat) {
+      const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82));
+      if (letterFaceMat._glowLevel === undefined) letterFaceMat._glowLevel = targetFaceGlow;
+      letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * 0.25;
+      letterFaceMat.emissiveIntensity = letterFaceMat._glowLevel;
+    }
     setPair(spireWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 0) ? 1.0 : 0.45) : (0.75 + 0.25 * Math.sin(t * 3.5))));
     setPair(spireYellow, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 1) ? 1.0 : 0.45) : (0.75 + 0.25 * Math.cos(t * 3.5))));
 

@@ -26,6 +26,8 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const rimRed = makeNeonMaterial(NEON_PALETTE.yellow, NEON_PALETTE.red);
   const letterWhite = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.deepRed);
   const letterYellow = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.yellow);
+  letterWhite.microVar = 1.0;
+  letterYellow.microVar = 1.0;
 
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI * 0.5 + Math.PI * 0.25;
@@ -96,7 +98,8 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     // Flat polygonal tangent-plane channel letter + crisp white front outline rim lip (彰国社屋上写真完全準拠)
     const rFront = BAND_R;
     const rBack = BAND_R - 0.26;
-    const rNeon = BAND_R + 0.042;
+    const rRim = BAND_R + 0.046;
+    const rNeon = BAND_R + 0.074;
     const cy = SPHERE_CY + yOffset;
     const nOut = new THREE.Vector3(Math.cos(thCenter), 0, Math.sin(thCenter));
     const tRight = new THREE.Vector3(-Math.sin(thCenter), 0, Math.cos(thCenter));
@@ -145,8 +148,8 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
         for (let i = 0; i < ring.length; i++) {
           const [x0, y0] = ring[i];
           const [x1, y1] = ring[(i + 1) % ring.length];
-          const p0f = planePt(x0, y0, rFront + 0.062);
-          const p1f = planePt(x1, y1, rFront + 0.062);
+          const p0f = planePt(x0, y0, rRim);
+          const p1f = planePt(x1, y1, rRim);
           const p0b = planePt(x0, y0, rBack);
           const p1b = planePt(x1, y1, rBack);
           rimPts.push(p0f);
@@ -159,21 +162,50 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
         geoS.setIndex(sIdx);
         geoS.computeVertexNormals();
         gBand.add(new THREE.Mesh(geoS, mats.letterBox));
-        addTubePath(gBand, rimPts, 0.020, mats.letterBox, true, 4, 1.0);
+        addTubePath(gBand, rimPts, 0.017, mats.letterBox, true, 4, 1.0);
       }
+    }
+
+    function resampleLoop(rawPts, maxSeg = 0.09, minDist = 0.004) {
+      const cleaned = [];
+      for (let i = 0; i < rawPts.length; i++) {
+        const p = rawPts[i];
+        if (!cleaned.length) { cleaned.push(p); continue; }
+        const prev = cleaned[cleaned.length - 1];
+        if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) >= minDist) cleaned.push(p);
+      }
+      if (cleaned.length > 1) {
+        const first = cleaned[0], last = cleaned[cleaned.length - 1];
+        if (Math.hypot(first[0] - last[0], first[1] - last[1]) < minDist) cleaned.pop();
+      }
+      const out = [];
+      for (let i = 0; i < cleaned.length; i++) {
+        const a = cleaned[i];
+        const b = cleaned[(i + 1) % cleaned.length];
+        const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.ceil(dist / maxSeg));
+        for (let s = 0; s < steps; s++) {
+          const u = s / steps;
+          out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+        }
+      }
+      return out;
     }
 
     for (const lpRaw of (glyph.neon_loops || [])) {
       if (lpRaw.length < 3) continue;
-      const nPts = lpRaw.slice().reverse().map(([x, y]) => planePt(-x, y, rNeon));
-      addNeonTube(gBandNeon, nPts, 0.015, neonPair, true, 1.1);
+      const evenPts = resampleLoop(lpRaw.slice().reverse(), 0.09, 0.004);
+      if (evenPts.length < 3) continue;
+      const nPts = evenPts.map(([x, y]) => planePt(-x, y, rNeon));
+      const insOffset = rNeon - rFront;
+      addNeonTube(gBandNeon, nPts, 0.024, neonPair, true, 1.0, 2.05);
       let acc = 0;
       for (let i = 0; i < nPts.length; i++) {
         const pA = nPts[i], pB = nPts[(i + 1) % nPts.length];
         acc += pA.distanceTo(pB);
         if (acc >= 0.55) {
           acc = 0;
-          bandInsList.push({ pos: pA.clone().addScaledVector(nOut, -0.042), normal: nOut.clone(), height: 0.042 });
+          bandInsList.push({ pos: pA.clone().addScaledVector(nOut, -insOffset), normal: nOut.clone(), height: insOffset });
         }
       }
       const p0 = nPts[0], p1 = nPts[1];
