@@ -5,6 +5,7 @@ import { CAMERA_PRESETS } from '../constants.js';
  * right/shift pan, trackpad wheel, and multi-touch pinch-to-zoom + 2-finger pan.
  */
 export function createCameraController(camera, renderer) {
+  const container = document.getElementById('viewport');
 const camState = {
     theta: 0.72,
     phi: 1.54,

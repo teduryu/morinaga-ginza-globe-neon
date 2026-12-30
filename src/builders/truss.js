@@ -1,4 +1,4 @@
-import { SPHERE_R, SPHERE_CY } from '../constants.js';
+import { SPHERE_R, SPHERE_CY, N_MERIDIANS } from '../constants.js';
 import { spherePt, addCylinderBetween, addAngleBeamBetween, addTubePath, basisFromNormal } from '../core/geometry.js';
 
 /**
