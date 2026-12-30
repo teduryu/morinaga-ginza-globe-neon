@@ -57,7 +57,7 @@ async function init() {
   };
 
   // Build modular 3D assemblies
-  const { gPinion } = buildLowerTrussAndMaintenance(ctx);
+  const { gPinion, rivetCount } = buildLowerTrussAndMaintenance(ctx);
   const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx);
   const {
     gBandNeon, gBandHW, bandInsList, bandBootList,
@@ -70,10 +70,14 @@ async function init() {
   buildHardwareInstances(gBandHW, bandInsList, [], bandBootList, mats);
 
   // Update hardware statistics HUD
-  document.getElementById('stat-ins').textContent = (instInsulators.length + bandInsList.length).toLocaleString();
-  document.getElementById('stat-blt').textContent = instBolts.length.toLocaleString();
-  document.getElementById('stat-boot').textContent = (instBoots.length + bandBootList.length).toLocaleString();
-  document.getElementById('stat-neon').textContent = Math.round(totalNeonMeters).toLocaleString() + ' m';
+  const setStat = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setStat('stat-ins', (instInsulators.length + bandInsList.length).toLocaleString());
+  setStat('stat-blt', (instBolts.length + rivetCount).toLocaleString());
+  setStat('stat-boot', (instBoots.length + bandBootList.length).toLocaleString());
+  setStat('stat-neon-m', Math.round(totalNeonMeters).toLocaleString() + ' m');
 
   // Camera & flasher controllers
   const camCtrl = createCameraController(camera, renderer);
