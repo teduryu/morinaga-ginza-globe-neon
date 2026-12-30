@@ -10,7 +10,7 @@ export function createMaterials() {
     steelDark: new THREE.MeshStandardMaterial({ color: 0x323740, metalness: 0.20, roughness: 0.84, envMapIntensity: 0.14 }),
     steelPainted: new THREE.MeshStandardMaterial({ color: 0x6f7782, metalness: 0.14, roughness: 0.84, envMapIntensity: 0.14 }),
     letterBox: new THREE.MeshStandardMaterial({ color: 0x9ea2a6, metalness: 0.14, roughness: 0.78, envMapIntensity: 0.15, side: THREE.DoubleSide }),
-    letterFace: new THREE.MeshStandardMaterial({ color: 0x280606, metalness: 0.10, roughness: 0.68, envMapIntensity: 0.12, emissive: 0x3a0402, emissiveIntensity: 0.45, side: THREE.DoubleSide }),
+    letterFace: new THREE.MeshStandardMaterial({ color: 0x4a0806, metalness: 0.08, roughness: 0.62, envMapIntensity: 0.10, emissive: 0x8a0904, emissiveIntensity: 0.80, side: THREE.DoubleSide }),
     sphereShell: new THREE.MeshStandardMaterial({ color: 0x464e57, metalness: 0.18, roughness: 0.86, envMapIntensity: 0.10 }),
     concretePier: new THREE.MeshStandardMaterial({ color: 0x686a6d, metalness: 0.00, roughness: 0.98, envMapIntensity: 0.05 }),
     transformer: new THREE.MeshStandardMaterial({ color: 0x45535c, metalness: 0.65, roughness: 0.54 }),

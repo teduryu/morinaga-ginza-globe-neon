@@ -72,14 +72,14 @@ function spherePt(r, latDeg, lonDeg) {
   }
 
 export function createNeonTubeHelper(addMeters) {
-  return function addNeonTube(parent, pts, radius, pair, closed = false, tubularMult = 1) {
+  return function addNeonTube(parent, pts, radius, pair, closed = false, tubularMult = 1, haloMult = 2.35) {
     if (pts.length < 2) return;
     for (let i = 0; i < pts.length - 1; i++) addMeters(pts[i].distanceTo(pts[i + 1]));
     if (closed) addMeters(pts[pts.length - 1].distanceTo(pts[0]));
     const curve = new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.08);
     const tubSegs = Math.max(8, Math.round(pts.length * tubularMult));
     const core = new THREE.Mesh(new THREE.TubeGeometry(curve, tubSegs, radius, 6, closed), pair.core);
-    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, tubSegs, radius * 2.35, 6, closed), pair.glow);
+    const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, tubSegs, radius * haloMult, 6, closed), pair.glow);
     halo.userData.isGlow = true;
     parent.add(core, halo);
     return { core, halo };

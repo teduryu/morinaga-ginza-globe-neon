@@ -90,6 +90,7 @@ async function init() {
     letterYellow,
     spireWhite,
     spireYellow,
+    letterFaceMat: mats.letterFace,
     neonCoolBounce: lights.neonCoolBounce,
     neonWarmBounce: lights.neonWarmBounce,
   });
