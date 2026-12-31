@@ -128,7 +128,7 @@ async function init() {
   };
   const { crownRed, crownWhite } = buildGlobe1960s(ctx1960s);
   const {
-    gBandNeon1960s, gBandHW1960s, bandInsList1960s, bandBootList1960s,
+    gBandNeon1960s, gBandWhiteRows1960s, gBandDetail1960s, gBandHW1960s, bandInsList1960s, bandBootList1960s,
     bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s, angelFaceMat1960s,
   } = buildRotatingLetteringBand1960s(ctx1960s, glyphPaths);
 
@@ -208,6 +208,7 @@ async function init() {
     letterFaceMat: mats.letterFace,
     stripeBrightGroups,
     stripeDarkGroups,
+    gBandWhiteRows1960s,
     bandGroundWhite,
     bandRimRed1960s,
     letterRed1960s,
@@ -396,7 +397,7 @@ async function init() {
     setTimeOverride: (sec) => {
       timeOverride = sec;
       if (sec !== null) {
-        flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true);
+        flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true, camCtrl.camState.radius);
         pipeline.renderFrame();
       }
     },
@@ -423,9 +424,19 @@ async function init() {
       if (gPinion) gPinion.rotation.y += dAng * (48 / 12);
     }
 
-    flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null);
     const radius = camCtrl.update();
+    flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null, radius);
     buildingCtrl.updateLOD(radius);
+    // Distance LOD for microscopic hardware & sub-centimeter seam bars to prevent far-view sparkle
+    const hwCheckbox = document.getElementById('lyr-hw');
+    const hwAllowed = !hwCheckbox || hwCheckbox.checked;
+    const showMicroHW = hwAllowed && (radius < 46.0);
+    gHWShared.visible = showMicroHW;
+    gHW.visible = showMicroHW;
+    gBandHW.visible = showMicroHW;
+    gHW1960s.visible = showMicroHW;
+    gBandHW1960s.visible = showMicroHW;
+    if (gBandDetail1960s) gBandDetail1960s.visible = (radius < 42.0);
     pipeline.renderFrame();
   }
 
