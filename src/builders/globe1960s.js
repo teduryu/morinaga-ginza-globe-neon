@@ -127,12 +127,42 @@ export function buildGlobe1960s(ctx) {
     return new THREE.Mesh(geo, mat);
   }
 
-  const rungLats = [];
+  // Positive hemisphere latitude table (13.5..74.5 deg at 2.0 deg pitch).
+  // Every stripe rung builder mirrors each latitude across both hemispheres (+lat / -lat)
+  // so upper and lower hemispheres remain structurally symmetric by construction.
+  const halfRungLats = [];
   for (let lat = 13.5; lat <= 74.5; lat += 2.0) {
-    rungLats.push(lat);
-    rungLats.push(-lat);
+    halfRungLats.push(lat);
   }
 
+  function buildSymmetricStripeRungs({
+    lonLeft, lonMid, lonRight, radialOffset, coreRadius, glowRadius, pair,
+  }) {
+    const coreGeos = [];
+    const glowGeos = [];
+    for (const absLat of halfRungLats) {
+      for (const sgn of [1, -1]) {
+        const lat = sgn * absLat;
+        const pL = pleatedPt(lat, lonLeft, radialOffset);
+        const pM = pleatedPt(lat, lonMid, radialOffset);
+        const pR = pleatedPt(lat, lonRight, radialOffset);
+        if (addMeters1960s) addMeters1960s(pL.distanceTo(pM) + pM.distanceTo(pR));
+        coreGeos.push(makeSegmentCylinderGeo(pL, pM, coreRadius, 5));
+        coreGeos.push(makeSegmentCylinderGeo(pM, pR, coreRadius, 5));
+        glowGeos.push(makeSegmentCylinderGeo(pL, pM, glowRadius, 5));
+        glowGeos.push(makeSegmentCylinderGeo(pM, pR, glowRadius, 5));
+      }
+    }
+    const coreMesh = new THREE.Mesh(mergeSimpleGeometries(coreGeos), pair.core);
+    const glowMesh = new THREE.Mesh(mergeSimpleGeometries(glowGeos), pair.glow);
+    glowMesh.userData.isGlow = true;
+    const grp = new THREE.Group();
+    grp.add(coreMesh, glowMesh);
+    gNeon1960s.add(grp);
+    return grp;
+  }
+
+  const lonPad = 1.10;
   for (let s = 0; s < N; s++) {
     const lon0 = s * pitchDeg;
     const lonBrightMid = lon0 + pitchDeg * 0.25;
@@ -157,51 +187,31 @@ export function buildGlobe1960s(ctx) {
 
     // 4. Primary horizontal neon rungs on the bright white stripes (cool mint-white per 1966 8mm & 1971 photo)
     const brightPair = makeNeonMaterial(NEON_PALETTE.mintWhite, NEON_PALETTE.coolWhite);
-    const coreGeos = [];
-    const glowGeos = [];
-    const lonPad = 1.10;
-    for (const lat of rungLats) {
-      const pL = pleatedPt(lat, lon0 + lonPad, 0.036);
-      const pM = pleatedPt(lat, lonBrightMid, 0.036);
-      const pR = pleatedPt(lat, lonSeam - lonPad, 0.036);
-      if (addMeters1960s) addMeters1960s(pL.distanceTo(pM) + pM.distanceTo(pR));
-      coreGeos.push(makeSegmentCylinderGeo(pL, pM, 0.014, 5));
-      coreGeos.push(makeSegmentCylinderGeo(pM, pR, 0.014, 5));
-      glowGeos.push(makeSegmentCylinderGeo(pL, pM, 0.030, 5));
-      glowGeos.push(makeSegmentCylinderGeo(pM, pR, 0.030, 5));
-    }
-    const brightCoreMesh = new THREE.Mesh(mergeSimpleGeometries(coreGeos), brightPair.core);
-    const brightGlowMesh = new THREE.Mesh(mergeSimpleGeometries(glowGeos), brightPair.glow);
-    brightGlowMesh.userData.isGlow = true;
-    const bGrp = new THREE.Group();
-    bGrp.add(brightCoreMesh, brightGlowMesh);
-    gNeon1960s.add(bGrp);
+    const bGrp = buildSymmetricStripeRungs({
+      lonLeft: lon0 + lonPad,
+      lonMid: lonBrightMid,
+      lonRight: lonSeam - lonPad,
+      radialOffset: 0.036,
+      coreRadius: 0.014,
+      glowRadius: 0.030,
+      pair: brightPair,
+    });
     stripeBrightGroups.push({ group: bGrp, pair: brightPair, sIdx: s });
 
-    // 5. Secondary horizontal neon rungs in the teal stripes:
+    // 5. Secondary horizontal neon rungs in the teal stripes (full symmetric upper & lower hemispheres):
     //    Photo archival mode: warm golden-amber (1964 British Pathé color footage color-shift phase)
     //    Color research mode: alternating emerald & blue
     const darkHexSeven = (s % 2 === 0) ? NEON_PALETTE.emerald : NEON_PALETTE.blue;
     const darkPair = makeNeonMaterial(NEON_PALETTE.warmGold, darkHexSeven);
-    const dCoreGeos = [];
-    const dGlowGeos = [];
-    for (let ri = 0; ri < rungLats.length; ri += 2) {
-      const lat = rungLats[ri];
-      const pL = pleatedPt(lat, lonSeam + lonPad, 0.034);
-      const pM = pleatedPt(lat, lonDarkMid, 0.034);
-      const pR = pleatedPt(lat, lon1 - lonPad, 0.034);
-      if (addMeters1960s) addMeters1960s(pL.distanceTo(pM) + pM.distanceTo(pR));
-      dCoreGeos.push(makeSegmentCylinderGeo(pL, pM, 0.014, 5));
-      dCoreGeos.push(makeSegmentCylinderGeo(pM, pR, 0.014, 5));
-      dGlowGeos.push(makeSegmentCylinderGeo(pL, pM, 0.032, 5));
-      dGlowGeos.push(makeSegmentCylinderGeo(pM, pR, 0.032, 5));
-    }
-    const darkCoreMesh = new THREE.Mesh(mergeSimpleGeometries(dCoreGeos), darkPair.core);
-    const darkGlowMesh = new THREE.Mesh(mergeSimpleGeometries(dGlowGeos), darkPair.glow);
-    darkGlowMesh.userData.isGlow = true;
-    const dGrp = new THREE.Group();
-    dGrp.add(darkCoreMesh, darkGlowMesh);
-    gNeon1960s.add(dGrp);
+    const dGrp = buildSymmetricStripeRungs({
+      lonLeft: lonSeam + lonPad,
+      lonMid: lonDarkMid,
+      lonRight: lon1 - lonPad,
+      radialOffset: 0.034,
+      coreRadius: 0.014,
+      glowRadius: 0.032,
+      pair: darkPair,
+    });
     stripeDarkGroups.push({ group: dGrp, pair: darkPair, sIdx: s });
   }
 
