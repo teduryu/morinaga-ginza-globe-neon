@@ -1,5 +1,5 @@
 import { SPHERE_R, SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
-import { addCylinderBetween, addTubePath, basisFromNormal, makeStar2D } from '../core/geometry.js';
+import { addCylinderBetween, addTubePath, basisFromNormal } from '../core/geometry.js';
 
 /**
  * Builds the equatorial rotating box-lattice ring truss and 1950s Morinaga
@@ -8,7 +8,6 @@ import { addCylinderBetween, addTubePath, basisFromNormal, makeStar2D } from '..
 export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const {
     gBand, mats, makeNeonMaterial, addNeonTube,
-    bandNeonMeshes, bandHWMeshes,
   } = ctx;
 
 // =========================================================================
@@ -23,7 +22,6 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const yRailBot = SPHERE_CY - 0.68;
   const yTrackTop = SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
   const yTrackBot = SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
-  const rimRed = makeNeonMaterial(NEON_PALETTE.yellow, NEON_PALETTE.red);
   const letterWhite = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.deepRed);
   const letterYellow = makeNeonMaterial(NEON_PALETTE.deepRed, NEON_PALETTE.yellow);
   letterWhite.microVar = 1.0;
@@ -235,14 +233,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     const charH = LETTER_H * hSc;
     const dTh = (advWt * slotScale) / BAND_R + gapRad;
     const thC = curTh - dTh * 0.5;
-    if (ch === '★') {
-      const sPts = makeStar2D(0.62);
-      const pc = cylPt(thC, SPHERE_CY, BAND_R);
-      const nc = new THREE.Vector3(Math.cos(thC), 0, Math.sin(thC));
-      const { u, v } = basisFromNormal(nc);
-      addTubePath(gBand, sPts.map(([x, y]) => pc.clone().addScaledVector(u, x).addScaledVector(v, y)), 0.032, mats.steelDark, true, 6, 1.4);
-      addNeonTube(gBandNeon, sPts.map(([x, y]) => pc.clone().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(nc, 0.055)), 0.020, np, true, 1.4);
-    } else if (GLYPH_PATHS[ch]) {
+    if (GLYPH_PATHS[ch]) {
       addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, np, yOff);
       const caC = Math.cos(thC), saC = Math.sin(thC);
       addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yRailBot, rCarrier * saC), new THREE.Vector3(rCarrier * caC, yRailTop, rCarrier * saC), 0.028, 0.028, mats.steelDark, 6);
@@ -255,6 +246,6 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
 
   return {
     gBandNeon, gBandHW, bandInsList, bandBootList,
-    rimRed, letterWhite, letterYellow,
+    letterWhite, letterYellow,
   };
 }
