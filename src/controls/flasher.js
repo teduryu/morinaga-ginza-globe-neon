@@ -20,6 +20,7 @@ export function createFlasherController(ctx) {
     letterFaceMat,
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
+    gBandWhiteRows1960s = null,
     bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s,
     crownRed, crownWhite,
     stripeWhiteMat1960s, stripeTealMat1960s,
@@ -32,10 +33,10 @@ export function createFlasherController(ctx) {
 
   let flashMode = 'cam';
 
-  const warmGoldEmissive = new THREE.Color(0x6e4a10);
-  const emeraldTealEmissive = new THREE.Color(0x0b3a2e);
+  const warmGoldEmissive = new THREE.Color(0xd99b26);
+  const emeraldTealEmissive = new THREE.Color(0x168a68);
 
-  function update(dt, t, envMode, instantSnap = false) {
+  function update(dt, t, envMode, instantSnap = false, cameraRadius = 56) {
     const era = getEra();
     const paletteMode = getPaletteMode();
     const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
@@ -192,17 +193,26 @@ export function createFlasherController(ctx) {
         letterTarget = 0.0;
       }
 
+      // Distance-based anti-Moiré LOD: smoothly cross-fade sub-pixel horizontal neon rungs &
+      // 11-row equatorial tubes into continuous emissive surfaces when zoomed out (zero Moiré/flicker).
+      const rungLod = THREE.MathUtils.smoothstep(cameraRadius, 32, 58);
+      const bandRowLod = THREE.MathUtils.smoothstep(cameraRadius, 34, 60);
+      const showRungs = rungLod < 0.98;
+      const showBandRows = bandRowLod < 0.98;
+
       stripeBrightGroups.forEach((item) => {
-        setPair(item.pair, brightTarget, 0.94);
+        if (item.group) item.group.visible = showRungs;
+        setPair(item.pair, brightTarget * (1.0 - rungLod * 0.85), 0.94);
       });
 
       stripeDarkGroups.forEach((item) => {
-        if (item.group) item.group.visible = (isDualColor || flashMode === 'cam');
-        setPair(item.pair, darkTarget, 0.92);
+        if (item.group) item.group.visible = showRungs && (isDualColor || flashMode === 'cam');
+        setPair(item.pair, darkTarget * (1.0 - rungLod * 0.85), 0.92);
       });
 
       // Equatorial white neon ground + rose-crimson upper/lower rim + red letters + Angel Mark
-      setPair(bandGroundWhite, bandGroundTarget, 0.96);
+      if (gBandWhiteRows1960s) gBandWhiteRows1960s.visible = showBandRows;
+      setPair(bandGroundWhite, bandGroundTarget * (1.0 - bandRowLod * 0.85), 0.96);
       setPair(bandRimRed1960s, bandRimTarget, 1.12);
       setPair(letterRed1960s, letterTarget, 1.15);
       setPair(angelRed1960s, letterTarget, 1.08);
@@ -212,19 +222,22 @@ export function createFlasherController(ctx) {
       setPair(crownRed, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 0 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.sin(t * 3.0))));
       setPair(crownWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 1 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.cos(t * 3.0))));
 
-      // Surface bounce / backing reflector glow (off in bright daylight so painted colors read purely)
+      // Surface bounce / backing reflector glow smoothly compensates as sub-pixel rungs fade out
       const isNightLike = envMode !== 'day';
       const envGlow = envMode === 'night' ? 1.0 : (envMode === 'dusk' ? 0.72 : 0.0);
 
       if (stripeWhiteMat1960s) {
-        stripeWhiteMat1960s.emissiveIntensity = isNightLike ? (0.44 * brightTarget * activeFactor * envGlow) : 0.0;
+        const whiteRibbonEmissive = (0.44 + 0.78 * rungLod) * brightTarget * activeFactor * envGlow;
+        stripeWhiteMat1960s.emissiveIntensity = isNightLike ? whiteRibbonEmissive : 0.0;
       }
       if (stripeTealMat1960s) {
         stripeTealMat1960s.emissive.copy(isDualColor ? emeraldTealEmissive : warmGoldEmissive);
-        stripeTealMat1960s.emissiveIntensity = isNightLike ? ((0.04 + 0.42 * darkTarget) * activeFactor * envGlow) : 0.0;
+        const darkRibbonEmissive = (0.03 + (0.38 + 0.68 * rungLod) * darkTarget) * activeFactor * envGlow;
+        stripeTealMat1960s.emissiveIntensity = isNightLike ? darkRibbonEmissive : 0.0;
       }
       if (bandDrumWhiteMat1960s) {
-        bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? (0.80 * bandGroundTarget * activeFactor * envGlow) : 0.0;
+        const bandEmissive = (0.82 + 0.62 * bandRowLod) * bandGroundTarget * activeFactor * envGlow;
+        bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? bandEmissive : 0.0;
       }
       if (letterFaceRedMat1960s) {
         letterFaceRedMat1960s.emissiveIntensity = isNightLike ? (0.95 * letterTarget * activeFactor * envGlow) : 0.08;

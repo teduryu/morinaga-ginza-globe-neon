@@ -2,16 +2,16 @@ import { SPHERE_CY } from '../constants.js';
 
 /**
  * Initializes the Three.js scene, camera, WebGLRenderer, procedural PMREM
- * environment maps, scene lighting, and 4x MSAA + FXAA selective bloom pipeline.
+ * environment maps, scene lighting, and 4x MSAA + anti-firefly selective bloom pipeline.
  */
 export function createRenderPipeline() {
   let envMode = 'night';
-const container = document.getElementById('viewport');
+  const container = document.getElementById('viewport');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050814);
   scene.fog = new THREE.FogExp2(0x050814, 0.0042);
 
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.15, 450);
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.35, 450);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -85,9 +85,12 @@ const container = document.getElementById('viewport');
 
   // =========================================================================
   // GPU MULTI-PASS SELECTIVE BLOOM PIPELINE (Self-contained Three.js r128)
+  // Uses 13-tap Karis-averaged downsample to prevent sub-pixel bloom flicker
+  // and contrast-gated FXAA to prevent Moiré crawling on parallel neon rows.
   // =========================================================================
   let bloomStrength = 1.15;
   let bloomReady = false;
+  let hasMSAA = false;
   let rtScene, rtBright, rtBlurA, rtBlurB;
   let postScene, postCam, quadMesh;
   let matBright, matBlur, matComposite;
@@ -108,8 +111,10 @@ const container = document.getElementById('viewport');
       if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
         rtScene = new THREE.WebGLMultisampleRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
         rtScene.samples = 4;
+        hasMSAA = true;
       } else {
         rtScene = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
+        hasMSAA = false;
       }
       rtBright = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
       rtBlurA  = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
@@ -122,25 +127,63 @@ const container = document.getElementById('viewport');
           gl_Position = vec4(position.xy, 0.0, 1.0);
         }
       `;
+      // 13-tap Jimenez / Karis-average anti-firefly downsample + soft bright-pass threshold
       matBright = new THREE.ShaderMaterial({
         uniforms: {
           tDiffuse: { value: null },
+          uTexel: { value: new THREE.Vector2(1.0 / w, 1.0 / h) },
           uThreshold: { value: 0.90 },
-          uKnee: { value: 0.12 },
+          uKnee: { value: 0.14 },
         },
         vertexShader: vertShader,
         fragmentShader: `
           uniform sampler2D tDiffuse;
+          uniform vec2 uTexel;
           uniform float uThreshold;
           uniform float uKnee;
           varying vec2 vUv;
-          void main() {
-            vec3 c = texture2D(tDiffuse, vUv).rgb;
+
+          vec3 prefilter(vec3 c) {
             float lum = max(max(c.r, c.g), c.b);
             float soft = clamp((lum - uThreshold + uKnee) / (2.0 * uKnee), 0.0, 1.0);
             soft = soft * soft;
             float contrib = max(soft, step(uThreshold, lum));
-            vec3 bloomCol = c * contrib * smoothstep(uThreshold * 0.72, uThreshold + 0.35, lum);
+            return c * contrib * smoothstep(uThreshold * 0.72, uThreshold + 0.35, lum);
+          }
+
+          float karisWeight(vec3 c) {
+            float l = dot(c, vec3(0.299, 0.587, 0.114));
+            return 1.0 / (1.0 + l);
+          }
+
+          void main() {
+            vec2 t = uTexel;
+            vec3 a = prefilter(texture2D(tDiffuse, vUv + vec2(-2.0,  2.0) * t).rgb);
+            vec3 b = prefilter(texture2D(tDiffuse, vUv + vec2( 0.0,  2.0) * t).rgb);
+            vec3 c = prefilter(texture2D(tDiffuse, vUv + vec2( 2.0,  2.0) * t).rgb);
+            vec3 d = prefilter(texture2D(tDiffuse, vUv + vec2(-2.0,  0.0) * t).rgb);
+            vec3 e = prefilter(texture2D(tDiffuse, vUv).rgb);
+            vec3 f = prefilter(texture2D(tDiffuse, vUv + vec2( 2.0,  0.0) * t).rgb);
+            vec3 g = prefilter(texture2D(tDiffuse, vUv + vec2(-2.0, -2.0) * t).rgb);
+            vec3 h = prefilter(texture2D(tDiffuse, vUv + vec2( 0.0, -2.0) * t).rgb);
+            vec3 i = prefilter(texture2D(tDiffuse, vUv + vec2( 2.0, -2.0) * t).rgb);
+            vec3 j = prefilter(texture2D(tDiffuse, vUv + vec2(-1.0,  1.0) * t).rgb);
+            vec3 k = prefilter(texture2D(tDiffuse, vUv + vec2( 1.0,  1.0) * t).rgb);
+            vec3 l = prefilter(texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * t).rgb);
+            vec3 m = prefilter(texture2D(tDiffuse, vUv + vec2( 1.0, -1.0) * t).rgb);
+
+            vec3 g0 = (j + k + l + m) * 0.25;
+            vec3 g1 = (a + b + d + e) * 0.25;
+            vec3 g2 = (b + c + e + f) * 0.25;
+            vec3 g3 = (d + e + g + h) * 0.25;
+            vec3 g4 = (e + f + h + i) * 0.25;
+
+            float w0 = karisWeight(g0) * 0.50;
+            float w1 = karisWeight(g1) * 0.125;
+            float w2 = karisWeight(g2) * 0.125;
+            float w3 = karisWeight(g3) * 0.125;
+            float w4 = karisWeight(g4) * 0.125;
+            vec3 bloomCol = (g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / max(w0 + w1 + w2 + w3 + w4, 1e-4);
             gl_FragColor = vec4(bloomCol, 1.0);
           }
         `,
@@ -178,6 +221,7 @@ const container = document.getElementById('viewport');
           uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
           uStrength: { value: bloomStrength },
           uVignette: { value: 0.22 },
+          uFxaaMix: { value: hasMSAA ? 0.35 : 0.85 },
         },
         vertexShader: vertShader,
         fragmentShader: `
@@ -186,6 +230,7 @@ const container = document.getElementById('viewport');
           uniform vec2 uTexel;
           uniform float uStrength;
           uniform float uVignette;
+          uniform float uFxaaMix;
           varying vec2 vUv;
           float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
           void main() {
@@ -197,14 +242,19 @@ const container = document.getElementById('viewport');
             float lM = luma(rgbM), lNW = luma(rgbNW), lNE = luma(rgbNE), lSW = luma(rgbSW), lSE = luma(rgbSE);
             float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
             float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-            vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
-            float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
-            float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
-            dir = clamp(dir * rcpDirMin, vec2(-4.0), vec2(4.0)) * uTexel;
-            vec3 rgbA = 0.5 * (texture2D(tScene, vUv + dir * (1.0/3.0 - 0.5)).rgb + texture2D(tScene, vUv + dir * (2.0/3.0 - 0.5)).rgb);
-            vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tScene, vUv + dir * -0.5).rgb + texture2D(tScene, vUv + dir * 0.5).rgb);
-            float lB = luma(rgbB);
-            vec3 base = (lB < lMin || lB > lMax) ? rgbA : rgbB;
+            float lRange = lMax - lMin;
+            vec3 base = rgbM;
+            if (lRange >= max(0.0625, lMax * 0.14)) {
+              vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+              float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
+              float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+              dir = clamp(dir * rcpDirMin, vec2(-2.0), vec2(2.0)) * uTexel;
+              vec3 rgbA = 0.5 * (texture2D(tScene, vUv + dir * (1.0/3.0 - 0.5)).rgb + texture2D(tScene, vUv + dir * (2.0/3.0 - 0.5)).rgb);
+              vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tScene, vUv + dir * -0.5).rgb + texture2D(tScene, vUv + dir * 0.5).rgb);
+              float lB = luma(rgbB);
+              vec3 fxaaCol = (lB < lMin || lB > lMax) ? rgbA : rgbB;
+              base = mix(rgbM, fxaaCol, uFxaaMix);
+            }
             vec3 bloom = texture2D(tBloom, vUv).rgb;
             vec3 col = base + bloom * uStrength;
             vec2 d = vUv - 0.5;
@@ -240,6 +290,7 @@ const container = document.getElementById('viewport');
     rtBright.setSize(bw, bh);
     rtBlurA.setSize(bw, bh);
     rtBlurB.setSize(bw, bh);
+    if (matBright && matBright.uniforms.uTexel) matBright.uniforms.uTexel.value.set(1 / w, 1 / h);
     if (matComposite && matComposite.uniforms.uTexel) matComposite.uniforms.uTexel.value.set(1 / w, 1 / h);
   }
 
@@ -256,7 +307,7 @@ const container = document.getElementById('viewport');
     // 1. Main scene -> rtScene
     renderer.setRenderTarget(rtScene);
     renderer.render(scene, camera);
-    // 2. Bright pass -> rtBright
+    // 2. Anti-firefly 13-tap Karis-averaged bright pass -> rtBright
     matBright.uniforms.tDiffuse.value = rtScene.texture;
     matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : 0.90);
     quadMesh.material = matBright;

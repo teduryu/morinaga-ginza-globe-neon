@@ -151,7 +151,7 @@ export function buildGlobe1960s(ctx) {
     // 3. Structural dark seam rib along panel joints
     const seamPts = [];
     for (let k = 0; k <= 20; k++) {
-      seamPts.push(pleatedPt(latMin + ((latMax - latMin) * k) / 20, lon0, 0.015));
+      seamPts.push(pleatedPt(latMin + ((latMax - latMin) * k) / 20, lon0, 0.024));
     }
     addTubePath(gSphere1960s, seamPts, 0.022, mats.steelDark, false, 4, 1.0);
 
@@ -161,9 +161,9 @@ export function buildGlobe1960s(ctx) {
     const glowGeos = [];
     const lonPad = 1.10;
     for (const lat of rungLats) {
-      const pL = pleatedPt(lat, lon0 + lonPad, 0.024);
-      const pM = pleatedPt(lat, lonBrightMid, 0.024);
-      const pR = pleatedPt(lat, lonSeam - lonPad, 0.024);
+      const pL = pleatedPt(lat, lon0 + lonPad, 0.036);
+      const pM = pleatedPt(lat, lonBrightMid, 0.036);
+      const pR = pleatedPt(lat, lonSeam - lonPad, 0.036);
       if (addMeters1960s) addMeters1960s(pL.distanceTo(pM) + pM.distanceTo(pR));
       coreGeos.push(makeSegmentCylinderGeo(pL, pM, 0.014, 5));
       coreGeos.push(makeSegmentCylinderGeo(pM, pR, 0.014, 5));
@@ -187,9 +187,9 @@ export function buildGlobe1960s(ctx) {
     const dGlowGeos = [];
     for (let ri = 0; ri < rungLats.length; ri += 2) {
       const lat = rungLats[ri];
-      const pL = pleatedPt(lat, lonSeam + lonPad, 0.022);
-      const pM = pleatedPt(lat, lonDarkMid, 0.022);
-      const pR = pleatedPt(lat, lon1 - lonPad, 0.022);
+      const pL = pleatedPt(lat, lonSeam + lonPad, 0.034);
+      const pM = pleatedPt(lat, lonDarkMid, 0.034);
+      const pR = pleatedPt(lat, lon1 - lonPad, 0.034);
       if (addMeters1960s) addMeters1960s(pL.distanceTo(pM) + pM.distanceTo(pR));
       dCoreGeos.push(makeSegmentCylinderGeo(pL, pM, 0.014, 5));
       dCoreGeos.push(makeSegmentCylinderGeo(pM, pR, 0.014, 5));

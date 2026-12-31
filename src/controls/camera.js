@@ -3,10 +3,11 @@ import { CAMERA_PRESETS } from '../constants.js';
 /**
  * Smooth damped orbit/pan/zoom camera controller supporting mouse drag,
  * right/shift pan, trackpad wheel, and multi-touch pinch-to-zoom + 2-finger pan.
+ * Dynamically adapts camera.near to camera distance to prevent far-view Z-fighting.
  */
 export function createCameraController(camera, renderer) {
   const container = document.getElementById('viewport');
-const camState = {
+  const camState = {
     theta: 0.72,
     phi: 1.54,
     radius: 56.0,
@@ -120,6 +121,13 @@ const camState = {
     camState.phi += (camState.goalPhi - camState.phi) * 0.12;
     camState.radius += (camState.goalRadius - camState.radius) * 0.12;
     camState.target.lerp(camState.goalTarget, 0.12);
+
+    // Dynamically scale near plane with camera distance for 6x-11x higher depth precision when zoomed out
+    const desiredNear = THREE.MathUtils.clamp(camState.radius * 0.015, 0.25, 2.0);
+    if (Math.abs(camera.near - desiredNear) > 0.02) {
+      camera.near = desiredNear;
+      camera.updateProjectionMatrix();
+    }
 
     const sx = Math.sin(camState.phi) * Math.sin(camState.theta);
     const sy = Math.cos(camState.phi);

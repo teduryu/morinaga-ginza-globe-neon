@@ -381,6 +381,9 @@ function buildSixthGenAngelTexture() {
   ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
@@ -474,8 +477,11 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   } = ctx;
 
   const gBandNeon1960s = new THREE.Group();
+  const gBandWhiteRows1960s = new THREE.Group();
+  const gBandDetail1960s = new THREE.Group();
   const gBandHW1960s = new THREE.Group();
-  gBand1960s.add(gBandNeon1960s, gBandHW1960s);
+  gBandNeon1960s.add(gBandWhiteRows1960s);
+  gBand1960s.add(gBandNeon1960s, gBandDetail1960s, gBandHW1960s);
 
   const R = BAND_R_1960S;       // 6.36 m
   const H = BAND_H_1960S;       // 2.38 m
@@ -568,9 +574,9 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     const a = (i * Math.PI * 2) / 24;
     const ca = Math.cos(a), sa = Math.sin(a);
     addCylinderBetween(
-      gBand1960s,
-      new THREE.Vector3((R + 0.006) * ca, SPHERE_CY - halfH, (R + 0.006) * sa),
-      new THREE.Vector3((R + 0.006) * ca, SPHERE_CY + halfH, (R + 0.006) * sa),
+      gBandDetail1960s,
+      new THREE.Vector3((R + 0.014) * ca, SPHERE_CY - halfH, (R + 0.014) * sa),
+      new THREE.Vector3((R + 0.014) * ca, SPHERE_CY + halfH, (R + 0.014) * sa),
       0.008, 0.008, mats.steelPainted, 4
     );
   }
@@ -589,7 +595,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       const a = (i * Math.PI * 2) / segs;
       pts.push(new THREE.Vector3(rWhiteNeon * Math.cos(a), yRow, rWhiteNeon * Math.sin(a)));
     }
-    addNeonTube(gBandNeon1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
+    addNeonTube(gBandWhiteRows1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
 
     if (row % 2 === 0) {
       for (let i = 0; i < 36; i++) {
@@ -805,6 +811,8 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
 
   return {
     gBandNeon1960s,
+    gBandWhiteRows1960s,
+    gBandDetail1960s,
     gBandHW1960s,
     bandInsList1960s,
     bandBootList1960s,
