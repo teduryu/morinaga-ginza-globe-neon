@@ -8,7 +8,7 @@ import { spherePt, addCylinderBetween, addAngleBeamBetween, addTubePath, basisFr
  */
 export function buildLowerTrussAndMaintenance(ctx) {
   const {
-    gTruss, gSphere, gBand, gHW, gMaint,
+    gTruss, gSphere1953, gBand, gHW, gMaint, gMaint1953,
     mats, instBolts,
   } = ctx;
 
@@ -291,20 +291,25 @@ export function buildLowerTrussAndMaintenance(ctx) {
       }
     }
   }
-  for (const latDeg of [-45, -15, 15, 45]) {
-    for (let mi = 0; mi < N_MERIDIANS; mi++) {
-      const lonDeg = mi * 15;
-      const pInt = spherePt(SPHERE_R - 0.01, latDeg, lonDeg);
-      const nrm = pInt.clone().sub(new THREE.Vector3(0, SPHERE_CY, 0)).normalize();
-      const { u, v } = basisFromNormal(nrm);
-      const gp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.020), mats.steelDark);
-      const m4 = new THREE.Matrix4().makeBasis(u, v, nrm);
-      gp.quaternion.setFromRotationMatrix(m4);
-      gp.position.copy(pInt);
-      gSphere.add(gp);
-      for (const du of [-0.075, 0.075]) {
-        for (const dv of [-0.075, 0.075]) {
-          rivetPositions.push(pInt.clone().addScaledVector(u, du).addScaledVector(v, dv).addScaledVector(nrm, 0.014));
+  const sphereRivetPositions1953 = [];
+  const gussetTarget1953 = gSphere1953;
+  if (gussetTarget1953) {
+    const lonStep = 360 / N_MERIDIANS;
+    for (const latDeg of [-45, -15, 15, 45]) {
+      for (let mi = 0; mi < N_MERIDIANS; mi++) {
+        const lonDeg = mi * lonStep;
+        const pInt = spherePt(SPHERE_R - 0.01, latDeg, lonDeg);
+        const nrm = pInt.clone().sub(new THREE.Vector3(0, SPHERE_CY, 0)).normalize();
+        const { u, v } = basisFromNormal(nrm);
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.020), mats.steelDark);
+        const m4 = new THREE.Matrix4().makeBasis(u, v, nrm);
+        gp.quaternion.setFromRotationMatrix(m4);
+        gp.position.copy(pInt);
+        gussetTarget1953.add(gp);
+        for (const du of [-0.075, 0.075]) {
+          for (const dv of [-0.075, 0.075]) {
+            sphereRivetPositions1953.push(pInt.clone().addScaledVector(u, du).addScaledVector(v, dv).addScaledVector(nrm, 0.014));
+          }
         }
       }
     }
@@ -319,6 +324,18 @@ export function buildLowerTrussAndMaintenance(ctx) {
     rivetInst.setMatrixAt(idx, gDummy.matrix);
   });
   gTruss.add(rivetInst);
+
+  if (gussetTarget1953 && sphereRivetPositions1953.length > 0) {
+    const sphereRivetInst1953 = new THREE.InstancedMesh(rivetGeo, mats.bolt, sphereRivetPositions1953.length);
+    sphereRivetPositions1953.forEach((rp, idx) => {
+      gDummy.position.copy(rp);
+      gDummy.rotation.set(0, 0, 0);
+      gDummy.scale.set(1, 1, 1);
+      gDummy.updateMatrix();
+      sphereRivetInst1953.setMatrixAt(idx, gDummy.matrix);
+    });
+    gussetTarget1953.add(sphereRivetInst1953);
+  }
 
   // =========================================================================
   // 1B. MAINTENANCE ACCESS (CATWALKS, SAFETY-CAGED LADDERS, ROLLING LADDER)
@@ -404,10 +421,10 @@ export function buildLowerTrussAndMaintenance(ctx) {
     }
   }
 
-  // 1) Lower truss inspection deck (y = 2.35 m, r = 2.55 to 3.95 m)
+  // 1) Lower truss inspection deck (y = 2.75 m, r = 2.15 to 3.45 m)
   addAnnularCatwalk(gMaint, 2.75, 2.15, 3.45, 40, 16, false);
 
-  // 2) Interior equatorial maintenance catwalk (y = 8.95 m, r = 4.30 to 5.25 m) + radial brackets
+  // 2) Interior equatorial maintenance catwalk (y = 7.90 m, r = 3.75 to 4.65 m) + radial brackets
   addAnnularCatwalk(gMaint, 7.90, 3.75, 4.65, 48, 24, true);
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
@@ -416,7 +433,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     addAngleBeamBetween(gMaint, new THREE.Vector3(0.22 * ca, 6.65, 0.22 * sa), new THREE.Vector3(3.80 * ca, 7.90, 3.80 * sa), 0.09, 0.013, mats.steelDark);
   }
 
-  // 3) North polar crown inspection deck (y = 15.55 m, r = 0.50 to 1.50 m)
+  // 3) North polar crown inspection deck (y = 14.00 m, r = 0.45 to 1.35 m)
   addAnnularCatwalk(gMaint, 14.00, 0.45, 1.35, 20, 10, false);
 
   // 4) Safety-caged vertical access ladders: roof -> lower deck -> equatorial deck -> north polar deck
@@ -425,7 +442,8 @@ export function buildLowerTrussAndMaintenance(ctx) {
   const mastLadA = THREE.MathUtils.degToRad(195);
   addCagedVerticalLadder(gMaint, 0.42 * Math.cos(mastLadA), 0.42 * Math.sin(mastLadA), mastLadA, 2.75, 14.00, 3.55);
 
-  // 5) Exterior Spherical Rolling Inspection Ladder (回転梯子 - 日本サイン協会 点検基準表6.3準拠)
+  // 5) Exterior Spherical Rolling Inspection Ladder (1953 smooth shell only; avoids clipping 1960s pleats)
+  const rollTarget = gMaint1953 || gMaint;
   const rollLon = THREE.MathUtils.degToRad(-24);
   const rTan = new THREE.Vector3(-Math.sin(rollLon), 0, Math.cos(rollLon));
   const rRad = new THREE.Vector3(Math.cos(rollLon), 0, Math.sin(rollLon));
@@ -440,26 +458,26 @@ export function buildLowerTrussAndMaintenance(ctx) {
     railR.push(base.clone().addScaledVector(rTan, 0.21));
     guardL.push(base.clone().addScaledVector(rTan, -0.21).addScaledVector(outN, 0.28));
     guardR.push(base.clone().addScaledVector(rTan, 0.21).addScaledVector(outN, 0.28));
-    addCylinderBetween(gMaint, base.clone().addScaledVector(rTan, -0.21), base.clone().addScaledVector(rTan, 0.21), 0.013, 0.013, mats.steelPainted, 5);
+    addCylinderBetween(rollTarget, base.clone().addScaledVector(rTan, -0.21), base.clone().addScaledVector(rTan, 0.21), 0.013, 0.013, mats.steelPainted, 5);
     if (lat % 15 === 0) {
       for (const s of [-0.21, 0.21]) {
         const p0 = base.clone().addScaledVector(rTan, s);
-        addCylinderBetween(gMaint, p0, p0.clone().addScaledVector(outN, 0.28), 0.012, 0.012, mats.steelPainted, 5);
+        addCylinderBetween(rollTarget, p0, p0.clone().addScaledVector(outN, 0.28), 0.012, 0.012, mats.steelPainted, 5);
       }
     }
   }
-  addTubePath(gMaint, railL, 0.022, mats.steelPainted, false, 6, 1);
-  addTubePath(gMaint, railR, 0.022, mats.steelPainted, false, 6, 1);
-  addTubePath(gMaint, guardL, 0.016, mats.safetyYellow, false, 5, 1);
-  addTubePath(gMaint, guardR, 0.016, mats.safetyYellow, false, 5, 1);
+  addTubePath(rollTarget, railL, 0.022, mats.steelPainted, false, 6, 1);
+  addTubePath(rollTarget, railR, 0.022, mats.steelPainted, false, 6, 1);
+  addTubePath(rollTarget, guardL, 0.016, mats.safetyYellow, false, 5, 1);
+  addTubePath(rollTarget, guardR, 0.016, mats.safetyYellow, false, 5, 1);
   for (const endLat of [-58, 68]) {
     const phi = THREE.MathUtils.degToRad(endLat);
     const cp = Math.cos(phi), sp = Math.sin(phi);
     const pC = new THREE.Vector3((SPHERE_R + 0.14) * cp * rRad.x, SPHERE_CY + (SPHERE_R + 0.14) * sp, (SPHERE_R + 0.14) * cp * rRad.z);
     for (const s of [-0.24, 0.24]) {
       const wp = pC.clone().addScaledVector(rTan, s);
-      addCylinderBetween(gMaint, wp.clone().addScaledVector(rTan, -0.04), wp.clone().addScaledVector(rTan, 0.04), 0.095, 0.095, mats.brass, 10);
-      addCylinderBetween(gMaint, wp.clone().addScaledVector(rTan, -0.055), wp.clone().addScaledVector(rTan, 0.055), 0.032, 0.032, mats.steelDark, 8);
+      addCylinderBetween(rollTarget, wp.clone().addScaledVector(rTan, -0.04), wp.clone().addScaledVector(rTan, 0.04), 0.095, 0.095, mats.brass, 10);
+      addCylinderBetween(rollTarget, wp.clone().addScaledVector(rTan, -0.055), wp.clone().addScaledVector(rTan, 0.055), 0.032, 0.032, mats.steelDark, 8);
     }
   }
 
@@ -590,5 +608,5 @@ export function buildLowerTrussAndMaintenance(ctx) {
   gMaint.add(txInst, bushInst);
   document.getElementById('stat-tx').textContent = txSpecs.length.toLocaleString();
 
-  return { gPinion, rivetCount: rivetPositions.length };
+  return { gPinion, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length };
 }

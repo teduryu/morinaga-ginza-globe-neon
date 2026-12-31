@@ -24,7 +24,7 @@ export function createRenderPipeline() {
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
-    function buildEnvMap(skyHex, groundHex, accent1, accent2, accentIntensity) {
+    function buildEnvMap(skyHex, groundHex, accent1, accent2, accent3) {
       const es = new THREE.Scene();
       es.background = new THREE.Color(skyHex);
       const dome = new THREE.Mesh(
@@ -47,7 +47,7 @@ export function createRenderPipeline() {
       s2.position.set(12, 2, 4);
       s2.rotation.y = -Math.PI / 2;
       es.add(s2);
-      const s3 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: accentIntensity, side: THREE.DoubleSide }));
+      const s3 = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: accent3, side: THREE.DoubleSide }));
       s3.position.set(-12, 4, 4);
       s3.rotation.y = Math.PI / 2;
       es.add(s3);
