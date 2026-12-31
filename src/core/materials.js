@@ -2,10 +2,9 @@ import { NEON_PALETTE } from '../constants.js';
 
 /**
  * Creates shared PBR materials, procedural weathering maps, and the dynamic
- * neon glass/emissive material pool supporting photo-accurate & 1954 7-color palettes.
+ * neon glass/emissive material pool supporting 1953 & 1960s-1983 palettes.
  */
 export function createMaterials() {
-// Materials
   const mats = {
     steelDark: new THREE.MeshStandardMaterial({ color: 0x323740, metalness: 0.20, roughness: 0.84, envMapIntensity: 0.14 }),
     steelPainted: new THREE.MeshStandardMaterial({ color: 0x6f7782, metalness: 0.14, roughness: 0.84, envMapIntensity: 0.14 }),
@@ -26,20 +25,41 @@ export function createMaterials() {
     grating: new THREE.MeshStandardMaterial({ color: 0x525c68, metalness: 0.72, roughness: 0.55 }),
     safetyYellow: new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.25, roughness: 0.50 }),
     electrodeDark: new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.35, roughness: 0.14 }),
+
+    // 1960s-1983 Remodeled Version materials (小津『秋刀魚の味』1962年昼間カラー & 1971年夜景準拠)
+    stripeWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xdce0d8, metalness: 0.12, roughness: 0.62, envMapIntensity: 0.22,
+      emissive: 0x76e8b8, emissiveIntensity: 0.38, side: THREE.DoubleSide,
+    }),
+    stripeTeal1960s: new THREE.MeshStandardMaterial({
+      color: 0x3b6766, metalness: 0.16, roughness: 0.68, envMapIntensity: 0.18,
+      emissive: 0x092422, emissiveIntensity: 0.10, side: THREE.DoubleSide,
+    }),
+    bandDrumWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xebede8, metalness: 0.08, roughness: 0.55, envMapIntensity: 0.20,
+      emissive: 0xd6eeff, emissiveIntensity: 0.78, side: THREE.DoubleSide,
+    }),
+    bandFlangeDark1960s: new THREE.MeshStandardMaterial({
+      color: 0x232830, metalness: 0.28, roughness: 0.76, envMapIntensity: 0.15, side: THREE.DoubleSide,
+    }),
+    letterBoxRed1960s: new THREE.MeshStandardMaterial({
+      color: 0x9c0a0c, metalness: 0.12, roughness: 0.50, envMapIntensity: 0.16,
+      emissive: 0x380204, emissiveIntensity: 0.22, side: THREE.DoubleSide,
+    }),
+    letterFaceRed1960s: new THREE.MeshStandardMaterial({
+      color: 0xc20a0e, metalness: 0.08, roughness: 0.46, envMapIntensity: 0.12,
+      emissive: 0xd80408, emissiveIntensity: 0.92, side: THREE.DoubleSide,
+    }),
+    angelPlateWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xf4f5f0, metalness: 0.06, roughness: 0.45, envMapIntensity: 0.20,
+      emissive: 0xe6f4ff, emissiveIntensity: 0.85, side: THREE.DoubleSide,
+    }),
+    crownFrameWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xd8dce0, metalness: 0.24, roughness: 0.56, envMapIntensity: 0.22,
+    }),
   };
 
-  // 7 Authentic 1953 Neon Colors (濃赤, 赤, 青, 濃青, 白, 黄, 緑)
-  /* NEON_PALETTE imported from constants.js */ const _UNUSED_PALETTE = {
-    deepRed:  0xff0e06,
-    red:      0xff200c,
-    blue:     0x33b8ff,
-    deepBlue: 0x1d52ff,
-    white:    0xfff8e8,
-    yellow:   0xffdc2e,
-    green:    0x24ff66,
-  };
-
-  // Procedural Weathering Textures (Item #6: Ginza sea-breeze patina, steel mottling & letter rain streaks)
+  // Procedural Weathering Textures
   function buildProceduralWeatherTextures() {
     function makeTex(size, drawFn) {
       const c = document.createElement('canvas');
@@ -98,13 +118,17 @@ export function createMaterials() {
   const weatherTex = buildProceduralWeatherTextures();
 
   function applyWeathering(enabled) {
-    const steelTargets = [mats.steelDark, mats.steelPainted, mats.sphereShell, mats.concretePier, mats.transformer, mats.cabinet, mats.grating];
+    const steelTargets = [
+      mats.steelDark, mats.steelPainted, mats.sphereShell, mats.concretePier,
+      mats.transformer, mats.cabinet, mats.grating,
+      mats.stripeWhite1960s, mats.stripeTeal1960s, mats.bandFlangeDark1960s,
+    ];
     steelTargets.forEach((m) => {
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
       m.map = enabled ? weatherTex.steelPatina : null;
       m.needsUpdate = true;
     });
-    [mats.letterBox, mats.letterFace].forEach((m) => {
+    [mats.letterBox, mats.letterFace, mats.bandDrumWhite1960s, mats.letterBoxRed1960s, mats.letterFaceRed1960s].forEach((m) => {
       m.map = enabled ? weatherTex.letterRain : null;
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
       m.needsUpdate = true;
@@ -115,7 +139,7 @@ export function createMaterials() {
   // Table 2.2 Authentic Unlit Glass Physics (透明管 LO vs 蛍光管 FW/FB/FG vs 着色蛍光管 CRD/CYY/CBB)
   function getUnlitGlassSpec(hex) {
     if (hex === NEON_PALETTE.red)      return { unlit: 0xcfdbe6, clear: true };   // LO: Clear Lead Glass
-    if (hex === NEON_PALETTE.deepRed)  return { unlit: 0x8f221c, clear: false };  // CRD: Colored Red Phosphor
+    if (hex === NEON_PALETTE.deepRed || hex === NEON_PALETTE.crimson) return { unlit: 0x8f181a, clear: false };  // CRD: Colored Red Phosphor
     if (hex === NEON_PALETTE.yellow)   return { unlit: 0xc7a32c, clear: false };  // CYY: Colored Yellow Phosphor
     if (hex === NEON_PALETTE.deepBlue) return { unlit: 0x203a8f, clear: false };  // CBB: Cobalt Colored Phosphor
     return { unlit: 0xe6e4dc, clear: false };                                     // FW/FB/FG: Milky-White Phosphor
@@ -161,7 +185,7 @@ export function createMaterials() {
   let paletteMode = 'photo';
   function applyPaletteMode(mode) {
     paletteMode = mode;
-    neonMatPool.forEach(pair => {
+    neonMatPool.forEach((pair) => {
       const hex = (mode === 'photo') ? pair.photoHex : pair.sevenHex;
       const spec = getUnlitGlassSpec(hex);
       pair.baseHex = hex;
@@ -176,7 +200,7 @@ export function createMaterials() {
       pair.core.needsUpdate = true;
       pair.glow.color.setHex(hex);
     });
-    document.querySelectorAll('.palette-btn').forEach(b => b.classList.toggle('active', b.dataset.palette === mode));
+    document.querySelectorAll('.palette-btn').forEach((b) => b.classList.toggle('active', b.dataset.palette === mode));
   }
 
   return {

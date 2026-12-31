@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>銀座・森永地球儀ネオン（1953年）高精細3Dインタラクティブビューア</title>
+<title>銀座・森永地球儀ネオン（1953年初代 / 1960年代改修版）高精細3Dインタラクティブビューア</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
@@ -32,9 +32,9 @@
   <div class="glass rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto">
     <div class="flex items-center gap-2">
       <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
-      <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100">銀座・森永地球儀ネオン（1953年通常期）</h1>
+      <h1 id="hud-main-title" class="text-sm sm:text-base font-bold tracking-tight text-slate-100">銀座・森永地球儀ネオン（1960年代〜1983年 改修版）</h1>
     </div>
-    <p class="text-[11px] text-slate-400 mt-0.5">球体直径 36尺(10.91m) / 地上高 140尺(42.4m) / 銀座不二越ビル＋地球儀ネオン</p>
+    <p id="hud-sub-title" class="text-[11px] text-slate-400 mt-0.5">球体直径 36尺(10.91m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋エンゼルマーク / 日東広告工業改修</p>
     <div class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-slate-300 font-mono">
       <span>碍子: <strong id="stat-ins" class="text-amber-300">-</strong></span>
       <span>ボルト: <strong id="stat-blt" class="text-sky-300">-</strong></span>
@@ -54,8 +54,21 @@
 
 <!-- Right Control Panel -->
 <aside id="control-panel" class="fixed top-14 right-3 bottom-3 md:bottom-16 z-20 w-[calc(100vw-1.5rem)] max-w-72 sm:max-w-80 glass rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-thin flex flex-col gap-3 text-xs">
-  <!-- Lighting Mode -->
+  <!-- Era / Version Switcher -->
   <section>
+    <div class="text-[11px] font-semibold tracking-wider text-slate-400 mb-1.5">年代・仕様</div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button data-era="1953" class="era-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5 font-medium leading-tight">
+        1953年 初代<span class="block text-[10px] opacity-75">格子・切り抜き文字</span>
+      </button>
+      <button data-era="1960s" class="era-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium leading-tight">
+        1960年代〜 改修版<span class="block text-[10px] opacity-75">縦縞・赤道白帯</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Lighting Mode -->
+  <section class="border-t border-slate-700/60 pt-2.5">
     <div class="text-[11px] font-semibold tracking-wider text-slate-400 mb-1.5">時間帯・照明</div>
     <div class="grid grid-cols-3 gap-1.5">
       <button data-env="night" class="env-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium">夜景</button>
@@ -73,8 +86,8 @@
   <section class="border-t border-slate-700/60 pt-2.5">
     <div class="text-[11px] font-semibold tracking-wider text-slate-400 mb-1.5">ネオン配色</div>
     <div class="grid grid-cols-2 gap-1.5">
-      <button data-palette="photo" class="palette-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium">公式写真準拠</button>
-      <button data-palette="seven" class="palette-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5">1954年7色考証</button>
+      <button data-palette="photo" class="palette-btn btn-chip active rounded-lg border border-slate-700 px-2 py-1.5 font-medium">実物写真準拠</button>
+      <button data-palette="seven" class="palette-btn btn-chip rounded-lg border border-slate-700 px-2 py-1.5">2色縦縞カラー考証</button>
     </div>
   </section>
 
@@ -112,9 +125,9 @@
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-truss" type="checkbox" checked class="accent-amber-400" />下部トラス</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-sphere" type="checkbox" checked class="accent-amber-400" />球体フレーム</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-shell" type="checkbox" checked class="accent-amber-400" />金属外板</label>
-      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-stars" type="checkbox" checked class="accent-amber-400" />星型装飾</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-stars" type="checkbox" checked class="accent-amber-400" />星型装飾(53年)</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-band" type="checkbox" checked class="accent-amber-400" />赤道文字帯</label>
-      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-spire" type="checkbox" checked class="accent-amber-400" />頂部尖塔</label>
+      <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-spire" type="checkbox" checked class="accent-amber-400" />頂部装飾</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-neon" type="checkbox" checked class="accent-amber-400" />ネオン管</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-hw" type="checkbox" checked class="accent-amber-400" />近接金物</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><input id="lyr-maint" type="checkbox" checked class="accent-amber-400" />保守設備</label>
@@ -128,30 +141,34 @@
   <!-- Grounded Historical Specs (collapsible) -->
   <details class="border-t border-slate-700/60 pt-2.5">
     <summary class="flex items-center justify-between cursor-pointer text-[11px] font-semibold tracking-wider text-slate-400 hover:text-slate-200 select-none">
-      <span>一次資料 諸元（1953年）</span>
+      <span id="specs-summary">一次資料 諸元（1960年代〜1983年 改修版）</span>
       <span class="caret transition-transform duration-150 inline-block">▸</span>
     </summary>
-    <dl class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] mt-2">
-      <dt class="text-slate-400">設置場所</dt><dd class="text-right">銀座5丁目 不二越ビル屋上</dd>
-      <dt class="text-slate-400">運用期間</dt><dd class="text-right">1953年4月〜1983年</dd>
-      <dt class="text-slate-400">設計 / 施工</dt><dd class="text-right">横山操 / 朝日電装</dd>
-      <dt class="text-slate-400">球体直径</dt><dd class="text-right font-mono">36尺（10.91 m）</dd>
-      <dt class="text-slate-400">塔高 / 地上高</dt><dd class="text-right font-mono">49尺 / 140尺</dd>
-      <dt class="text-slate-400">ネオン総延長</dt><dd class="text-right font-mono">約 3,000 m</dd>
-      <dt class="text-slate-400">トランス / 電力</dt><dd class="text-right font-mono">250台 / 50 kW</dd>
-      <dt class="text-slate-400">耐風圧設計</dt><dd class="text-right font-mono">70 m/s</dd>
-    </dl>
-    <div class="mt-2 pt-2 border-t border-slate-800/90">
-      <div class="text-[10px] font-semibold text-slate-400 mb-1">ネオン7色（電気学会雑誌 1954年）</div>
-      <div class="flex flex-wrap gap-1 text-[10px]">
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ff1a12;box-shadow:0 0 6px #ff1a12"></i>濃赤</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ff4626;box-shadow:0 0 6px #ff4626"></i>赤</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#33b8ff;box-shadow:0 0 6px #33b8ff"></i>青</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#1d52ff;box-shadow:0 0 6px #1d52ff"></i>濃青</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#fff8e8;box-shadow:0 0 6px #fff8e8"></i>白</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#ffdc2e;box-shadow:0 0 6px #ffdc2e"></i>黄</span>
-        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"><i class="w-2 h-2 rounded-full inline-block" style="background:#24ff66;box-shadow:0 0 6px #24ff66"></i>緑</span>
-      </div>
+    <div id="specs-1953" class="hidden">
+      <dl class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] mt-2">
+        <dt class="text-slate-400">設置場所</dt><dd class="text-right">銀座5丁目 不二越ビル屋上</dd>
+        <dt class="text-slate-400">運用期間</dt><dd class="text-right">1953年4月〜1960年代初頭</dd>
+        <dt class="text-slate-400">設計 / 施工</dt><dd class="text-right">横山操 / 不二ネオン・朝日電装</dd>
+        <dt class="text-slate-400">球体意匠</dt><dd class="text-right">36×17 緯線経線格子＋18星</dd>
+        <dt class="text-slate-400">赤道文字</dt><dd class="text-right">森永ミルクキャラメル／ミルクチョコレート</dd>
+        <dt class="text-slate-400">球体直径</dt><dd class="text-right font-mono">36尺（10.91 m）</dd>
+        <dt class="text-slate-400">塔高 / 地上高</dt><dd class="text-right font-mono">49尺 / 140尺</dd>
+        <dt class="text-slate-400">ネオン総延長</dt><dd class="text-right font-mono">約 3,000 m</dd>
+        <dt class="text-slate-400">トランス / 電力</dt><dd class="text-right font-mono">250台 / 50 kW</dd>
+        <dt class="text-slate-400">耐風圧設計</dt><dd class="text-right font-mono">70 m/s</dd>
+      </dl>
+    </div>
+    <div id="specs-1960s">
+      <dl class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] mt-2">
+        <dt class="text-slate-400">設置場所</dt><dd class="text-right">銀座5丁目 不二越ビル屋上</dd>
+        <dt class="text-slate-400">運用期間</dt><dd class="text-right">1960年代初頭〜1983年解体</dd>
+        <dt class="text-slate-400">改修設計・製作</dt><dd class="text-right">日東広告工業（森永傍系）</dd>
+        <dt class="text-slate-400">球体意匠</dt><dd class="text-right">24条 山形凹凸2色スイカ縦じま</dd>
+        <dt class="text-slate-400">赤道帯</dt><dd class="text-right">地の白ネオン11段＋上下庇</dd>
+        <dt class="text-slate-400">赤道文字</dt><dd class="text-right">森永ミルクキャラメル／森永チョコレート＋エンゼル</dd>
+        <dt class="text-slate-400">頂部装飾</dt><dd class="text-right">8方向クラウン型ネオン＋避雷針</dd>
+        <dt class="text-slate-400">主な一次資料</dt><dd class="text-right">『秋刀魚の味』(1962) / 1971年写真 / NEOS 137号</dd>
+      </dl>
     </div>
   </details>
 </aside>

@@ -4,6 +4,8 @@ import { createNeonTubeHelper, buildHardwareInstances } from './core/geometry.js
 import { buildLowerTrussAndMaintenance } from './builders/truss.js';
 import { buildGlobeAndSpire } from './builders/globe.js';
 import { buildRotatingLetteringBand } from './builders/lettering.js';
+import { buildGlobe1960s } from './builders/globe1960s.js';
+import { buildRotatingLetteringBand1960s } from './builders/lettering1960s.js';
 import { buildFujikoshiBuilding } from './builders/building.js';
 import { createCameraController } from './controls/camera.js';
 import { createFlasherController } from './controls/flasher.js';
@@ -18,13 +20,24 @@ async function init() {
   const pipeline = createRenderPipeline();
   const { scene, camera, renderer, envMaps, lights, roofGrid } = pipeline;
   const matSys = createMaterials();
-  const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode } = matSys;
+  const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode, getPaletteMode } = matSys;
 
-  // Scene layer groups
+  // Shared scene layer groups (building, lower truss, maintenance, rotor hub, shared hardware)
   const gRoot = new THREE.Group();
   scene.add(gRoot);
   const gBuilding = new THREE.Group();
   const gTruss = new THREE.Group();
+  const gMaint = new THREE.Group();
+  const gBandRotor = new THREE.Group();
+  const gHWShared = new THREE.Group();
+  const gSphereShared = new THREE.Group();
+
+  // Era-specific root containers
+  const gEra1953 = new THREE.Group();
+  const gEra1960s = new THREE.Group();
+  gRoot.add(gBuilding, gTruss, gMaint, gBandRotor, gHWShared, gSphereShared, gEra1953, gEra1960s);
+
+  // 1953 Original sub-groups
   const gSphere = new THREE.Group();
   const gShell = new THREE.Group();
   const gStars = new THREE.Group();
@@ -32,9 +45,23 @@ async function init() {
   const gSpire = new THREE.Group();
   const gNeon = new THREE.Group();
   const gHW = new THREE.Group();
-  const gMaint = new THREE.Group();
-  gRoot.add(gBuilding, gTruss, gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW, gMaint);
+  gEra1953.add(gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW);
 
+  // 1960s-1983 Remodeled sub-groups
+  const gSphere1960s = new THREE.Group();
+  const gShell1960s = new THREE.Group();
+  const gBand1960s = new THREE.Group();
+  const gSpire1960s = new THREE.Group();
+  const gNeon1960s = new THREE.Group();
+  const gHW1960s = new THREE.Group();
+  gEra1960s.add(gSphere1960s, gShell1960s, gBand1960s, gSpire1960s, gNeon1960s, gHW1960s);
+
+  // Shared hardware lists (from lower truss & building)
+  const sharedInsulators = [];
+  const sharedBolts = [];
+  const sharedBoots = [];
+
+  // 1953 state & counters
   const meridianNeonGroups = [];
   const latitudeNeonGroups = [];
   const starNeonGroups = [];
@@ -43,41 +70,129 @@ async function init() {
   const instInsulators = [];
   const instBolts = [];
   const instBoots = [];
-  let totalNeonMeters = 0;
+  let totalNeonMeters1953 = 0;
 
-  const addNeonTube = createNeonTubeHelper((len) => { totalNeonMeters += len; });
+  // 1960s state & counters
+  const stripeBrightGroups = [];
+  const stripeDarkGroups = [];
+  const instInsulators1960s = [];
+  const instBolts1960s = [];
+  const instBoots1960s = [];
+  let totalNeonMeters1960s = 0;
 
-  const ctx = {
-    scene,
-    renderer,
-    gBuilding, gTruss, gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW, gMaint,
-    mats, makeNeonMaterial, addNeonTube,
+  const addNeonTube1953 = createNeonTubeHelper((len) => { totalNeonMeters1953 += len; });
+  const addNeonTube1960s = createNeonTubeHelper((len) => { totalNeonMeters1960s += len; });
+
+  // Build shared lower truss (including rotating slip-ring & ring gear) & Ginza Fujikoshi Building
+  const sharedCtx = {
+    scene, renderer,
+    gBuilding, gTruss, gMaint,
+    gBand: gBandRotor,
+    gHW: gHWShared,
+    gSphere: gSphereShared,
+    mats,
+    instInsulators: sharedInsulators,
+    instBolts: sharedBolts,
+    instBoots: sharedBoots,
+  };
+  const { gPinion, rivetCount } = buildLowerTrussAndMaintenance(sharedCtx);
+  const buildingCtrl = buildFujikoshiBuilding(sharedCtx);
+  buildHardwareInstances(gHWShared, sharedInsulators, sharedBolts, sharedBoots, mats);
+
+  // Build 1953 Original Globe & Rotating Lettering Band
+  const ctx1953 = {
+    scene, renderer,
+    gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW,
+    mats, makeNeonMaterial, addNeonTube: addNeonTube1953,
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups, bandNeonMeshes, bandHWMeshes,
     instInsulators, instBolts, instBoots,
   };
-
-  // Build modular 3D assemblies
-  const { gPinion, rivetCount } = buildLowerTrussAndMaintenance(ctx);
-  const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx);
+  const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx1953);
   const {
     gBandNeon, gBandHW, bandInsList, bandBootList,
     rimRed, letterWhite, letterYellow,
-  } = buildRotatingLetteringBand(ctx, glyphPaths);
-  const buildingCtrl = buildFujikoshiBuilding(ctx);
+  } = buildRotatingLetteringBand(ctx1953, glyphPaths);
 
-  // Instanced ultra-close-up hardware (porcelain insulators, hex bolts, electrode boots)
   buildHardwareInstances(gHW, instInsulators, instBolts, instBoots, mats);
   buildHardwareInstances(gBandHW, bandInsList, [], bandBootList, mats);
 
-  // Update hardware statistics HUD
+  // Build 1960s-1983 Remodeled Globe & Equatorial White-Neon Band
+  const ctx1960s = {
+    scene, renderer,
+    gSphere1960s, gShell1960s, gBand1960s, gSpire1960s, gNeon1960s, gHW1960s,
+    mats, makeNeonMaterial,
+    addNeonTube: addNeonTube1960s,
+    addMeters1960s: (len) => { totalNeonMeters1960s += len; },
+    stripeBrightGroups, stripeDarkGroups,
+    instInsulators1960s, instBolts1960s, instBoots1960s,
+  };
+  const { crownWarm, crownWhite } = buildGlobe1960s(ctx1960s);
+  const {
+    gBandNeon1960s, gBandHW1960s, bandInsList1960s, bandBootList1960s,
+    bandGroundWhite, letterRed1960s, angelRed1960s,
+  } = buildRotatingLetteringBand1960s(ctx1960s, glyphPaths);
+
+  buildHardwareInstances(gHW1960s, instInsulators1960s, instBolts1960s, instBoots1960s, mats);
+  buildHardwareInstances(gBandHW1960s, bandInsList1960s, [], bandBootList1960s, mats);
+
+  // Era state (supports ?era=1960s or ?era=1953 query param; defaults to 1960s)
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialEra = (urlParams.get('era') === '1953') ? '1953' : '1960s';
+  let currentEra = initialEra;
+
   const setStat = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
-  setStat('stat-ins', (instInsulators.length + bandInsList.length).toLocaleString());
-  setStat('stat-blt', (instBolts.length + rivetCount).toLocaleString());
-  setStat('stat-boot', (instBoots.length + bandBootList.length).toLocaleString());
-  setStat('stat-neon-m', Math.round(totalNeonMeters).toLocaleString() + ' m');
+
+  function applyEra(era) {
+    currentEra = (era === '1953') ? '1953' : '1960s';
+    const is53 = (currentEra === '1953');
+    gEra1953.visible = is53;
+    gEra1960s.visible = !is53;
+
+    // Update HUD title & subtitle
+    setStat(
+      'hud-main-title',
+      is53 ? '銀座・森永地球儀ネオン（1953年初代）' : '銀座・森永地球儀ネオン（1960年代〜1983年 改修版）'
+    );
+    setStat(
+      'hud-sub-title',
+      is53
+        ? '球体直径 36尺(10.91m) / 36×17格子ネオン＋切り抜き回転文字 / 横山操デザイン'
+        : '球体直径 36尺(10.91m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋エンゼルマーク / 日東広告工業改修'
+    );
+
+    // Update live hardware telemetry
+    if (is53) {
+      setStat('stat-ins', (sharedInsulators.length + instInsulators.length + bandInsList.length).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts.length + rivetCount).toLocaleString());
+      setStat('stat-boot', (sharedBoots.length + instBoots.length + bandBootList.length).toLocaleString());
+      setStat('stat-neon-m', Math.round(totalNeonMeters1953).toLocaleString() + ' m');
+    } else {
+      setStat('stat-ins', (sharedInsulators.length + instInsulators1960s.length + bandInsList1960s.length).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts1960s.length + rivetCount).toLocaleString());
+      setStat('stat-boot', (sharedBoots.length + instBoots1960s.length + bandBootList1960s.length).toLocaleString());
+      setStat('stat-neon-m', Math.round(totalNeonMeters1960s).toLocaleString() + ' m');
+    }
+
+    // Update palette button labels & historical specs panel
+    const btnPhoto = document.querySelector('.palette-btn[data-palette="photo"]');
+    const btnSeven = document.querySelector('.palette-btn[data-palette="seven"]');
+    if (btnPhoto) btnPhoto.textContent = is53 ? '公式写真準拠' : '実物写真準拠';
+    if (btnSeven) btnSeven.textContent = is53 ? '1954年7色考証' : '2色縦縞カラー考証';
+
+    const specs1953 = document.getElementById('specs-1953');
+    const specs1960s = document.getElementById('specs-1960s');
+    const specsSummary = document.getElementById('specs-summary');
+    if (specs1953) specs1953.classList.toggle('hidden', !is53);
+    if (specs1960s) specs1960s.classList.toggle('hidden', is53);
+    if (specsSummary) specsSummary.textContent = is53 ? '一次資料 諸元（1953年初代）' : '一次資料 諸元（1960年代〜1983年 改修版）';
+
+    document.querySelectorAll('.era-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.era === currentEra);
+    });
+  }
 
   // Camera & flasher controllers
   const camCtrl = createCameraController(camera, renderer);
@@ -91,8 +206,22 @@ async function init() {
     spireWhite,
     spireYellow,
     letterFaceMat: mats.letterFace,
+    stripeBrightGroups,
+    stripeDarkGroups,
+    bandGroundWhite,
+    letterRed1960s,
+    angelRed1960s,
+    crownWarm,
+    crownWhite,
+    stripeWhiteMat1960s: mats.stripeWhite1960s,
+    stripeTealMat1960s: mats.stripeTeal1960s,
+    bandDrumWhiteMat1960s: mats.bandDrumWhite1960s,
+    letterFaceRedMat1960s: mats.letterFaceRed1960s,
+    angelPlateWhiteMat1960s: mats.angelPlateWhite1960s,
     neonCoolBounce: lights.neonCoolBounce,
     neonWarmBounce: lights.neonWarmBounce,
+    getEra: () => currentEra,
+    getPaletteMode,
   });
 
   let rotateOn = true;
@@ -140,6 +269,9 @@ async function init() {
   }
 
   // Bind UI controls
+  document.querySelectorAll('.era-btn').forEach((b) => {
+    b.addEventListener('click', () => applyEra(b.dataset.era));
+  });
   document.querySelectorAll('.env-btn').forEach((b) => {
     b.addEventListener('click', () => applyEnv(b.dataset.env));
   });
@@ -167,20 +299,43 @@ async function init() {
   const layerMap = [
     ['lyr-building', () => { gBuilding.visible = document.getElementById('lyr-building').checked; }],
     ['lyr-truss', () => { gTruss.visible = document.getElementById('lyr-truss').checked; }],
-    ['lyr-sphere', () => { gSphere.visible = document.getElementById('lyr-sphere').checked; }],
-    ['lyr-shell', () => { gShell.visible = document.getElementById('lyr-shell').checked; }],
+    ['lyr-sphere', () => {
+      const v = document.getElementById('lyr-sphere').checked;
+      gSphereShared.visible = v;
+      gSphere.visible = v;
+      gSphere1960s.visible = v;
+    }],
+    ['lyr-shell', () => {
+      const v = document.getElementById('lyr-shell').checked;
+      gShell.visible = v;
+      gShell1960s.visible = v;
+    }],
     ['lyr-stars', () => { gStars.visible = document.getElementById('lyr-stars').checked; }],
-    ['lyr-band', () => { gBand.visible = document.getElementById('lyr-band').checked; }],
-    ['lyr-spire', () => { gSpire.visible = document.getElementById('lyr-spire').checked; }],
+    ['lyr-band', () => {
+      const v = document.getElementById('lyr-band').checked;
+      gBandRotor.visible = v;
+      gBand.visible = v;
+      gBand1960s.visible = v;
+    }],
+    ['lyr-spire', () => {
+      const v = document.getElementById('lyr-spire').checked;
+      gSpire.visible = v;
+      gSpire1960s.visible = v;
+    }],
     ['lyr-neon', () => {
       const v = document.getElementById('lyr-neon').checked;
       gNeon.visible = v;
       gBandNeon.visible = v;
+      gNeon1960s.visible = v;
+      gBandNeon1960s.visible = v;
     }],
     ['lyr-hw', () => {
       const v = document.getElementById('lyr-hw').checked;
+      gHWShared.visible = v;
       gHW.visible = v;
       gBandHW.visible = v;
+      gHW1960s.visible = v;
+      gBandHW1960s.visible = v;
     }],
     ['lyr-maint', () => { gMaint.visible = document.getElementById('lyr-maint').checked; }],
     ['lyr-wire', () => {
@@ -203,7 +358,36 @@ async function init() {
 
   window.addEventListener('resize', () => pipeline.resize());
 
-  // Main animation loop
+  const envParam = urlParams.get('env');
+  const initialEnv = (envParam === 'day' || envParam === 'dusk' || envParam === 'night') ? envParam : 'night';
+  if (urlParams.get('rot') === '0') {
+    rotateOn = false;
+    const chk = document.getElementById('chk-rotate');
+    if (chk) chk.checked = false;
+  }
+  if (urlParams.get('bandAngle')) {
+    const ang = parseFloat(urlParams.get('bandAngle'));
+    if (!Number.isNaN(ang)) {
+      gBandRotor.rotation.y = ang;
+      gBand.rotation.y = ang;
+      gBand1960s.rotation.y = ang;
+    }
+  }
+
+  window.__MORINAGA_VIEWER__ = {
+    applyEra,
+    applyEnv,
+    applyPaletteMode,
+    setFlashMode: (m) => flasherCtrl.setMode(m),
+    setBandAngle: (a) => {
+      gBandRotor.rotation.y = a;
+      gBand.rotation.y = a;
+      gBand1960s.rotation.y = a;
+    },
+    setRotate: (v) => { rotateOn = v; },
+    camCtrl,
+  };
+
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
@@ -212,7 +396,9 @@ async function init() {
 
     if (rotateOn) {
       const dAng = dt * (Math.PI * 2 / 24) * rotSpeed;
+      gBandRotor.rotation.y -= dAng;
       gBand.rotation.y -= dAng;
+      gBand1960s.rotation.y -= dAng;
       if (gPinion) gPinion.rotation.y += dAng * (48 / 12);
     }
 
@@ -222,7 +408,8 @@ async function init() {
     pipeline.renderFrame();
   }
 
-  applyEnv('night');
+  applyEra(initialEra);
+  applyEnv(initialEnv);
   animate();
 }
 
