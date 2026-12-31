@@ -287,6 +287,13 @@ async function init() {
       document.querySelectorAll('.flash-btn').forEach((x) => x.classList.toggle('active', x === b));
     });
   });
+  document.querySelectorAll('.preset-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (camCtrl.setPreset(b.dataset.preset)) {
+        document.querySelectorAll('.preset-btn').forEach((x) => x.classList.toggle('active', x === b));
+      }
+    });
+  });
 
   document.getElementById('chk-rotate').addEventListener('change', (e) => { rotateOn = e.target.checked; });
   document.getElementById('rng-speed').addEventListener('input', (e) => {
@@ -385,6 +392,10 @@ async function init() {
       gBand1960s.rotation.y = ang;
     }
   }
+  const presetParam = urlParams.get('preset');
+  if (presetParam && camCtrl.snapToPreset(presetParam)) {
+    document.querySelectorAll('.preset-btn').forEach((x) => x.classList.toggle('active', x.dataset.preset === presetParam));
+  }
 
   window.__MORINAGA_VIEWER__ = {
     applyEra,
@@ -407,6 +418,13 @@ async function init() {
       gBand1960s.rotation.y = a;
     },
     setRotate: (v) => { rotateOn = v; },
+    snapToPreset: (name) => {
+      if (camCtrl.snapToPreset(name)) {
+        document.querySelectorAll('.preset-btn').forEach((x) => x.classList.toggle('active', x.dataset.preset === name));
+        return true;
+      }
+      return false;
+    },
     camCtrl,
   };
 
