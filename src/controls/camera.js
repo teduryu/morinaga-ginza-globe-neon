@@ -116,6 +116,16 @@ export function createCameraController(camera, renderer) {
     return true;
   }
 
+  function snapToPreset(name) {
+    if (!setPreset(name)) return false;
+    camState.theta = camState.goalTheta;
+    camState.phi = camState.goalPhi;
+    camState.radius = camState.goalRadius;
+    camState.target.copy(camState.goalTarget);
+    update();
+    return true;
+  }
+
   function update() {
     camState.theta += (camState.goalTheta - camState.theta) * 0.12;
     camState.phi += (camState.goalPhi - camState.phi) * 0.12;
@@ -141,5 +151,5 @@ export function createCameraController(camera, renderer) {
     return camState.radius;
   }
 
-  return { camState, setPreset, update };
+  return { camState, setPreset, snapToPreset, update };
 }
