@@ -126,10 +126,10 @@ async function init() {
     stripeBrightGroups, stripeDarkGroups,
     instInsulators1960s, instBolts1960s, instBoots1960s,
   };
-  const { crownWarm, crownWhite } = buildGlobe1960s(ctx1960s);
+  const { crownRed, crownWhite } = buildGlobe1960s(ctx1960s);
   const {
     gBandNeon1960s, gBandHW1960s, bandInsList1960s, bandBootList1960s,
-    bandGroundWhite, letterRed1960s, angelRed1960s,
+    bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s, angelFaceMat1960s,
   } = buildRotatingLetteringBand1960s(ctx1960s, glyphPaths);
 
   buildHardwareInstances(gHW1960s, instInsulators1960s, instBolts1960s, instBoots1960s, mats);
@@ -160,7 +160,7 @@ async function init() {
       'hud-sub-title',
       is53
         ? '球体直径 36尺(10.91m) / 36×17格子ネオン＋切り抜き回転文字 / 横山操デザイン'
-        : '球体直径 36尺(10.91m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋エンゼルマーク / 日東広告工業改修'
+        : '球体直径 36尺(10.91m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋6代目エンゼルマーク / 日東広告工業改修'
     );
 
     // Update live hardware telemetry
@@ -179,7 +179,7 @@ async function init() {
     // Update palette button labels & historical specs panel
     const btnPhoto = document.querySelector('.palette-btn[data-palette="photo"]');
     const btnSeven = document.querySelector('.palette-btn[data-palette="seven"]');
-    if (btnPhoto) btnPhoto.textContent = is53 ? '公式写真準拠' : '実物写真準拠';
+    if (btnPhoto) btnPhoto.textContent = is53 ? '公式写真準拠' : '記録映像準拠';
     if (btnSeven) btnSeven.textContent = is53 ? '1954年7色考証' : '2色縦縞カラー考証';
 
     const specs1953 = document.getElementById('specs-1953');
@@ -209,15 +209,16 @@ async function init() {
     stripeBrightGroups,
     stripeDarkGroups,
     bandGroundWhite,
+    bandRimRed1960s,
     letterRed1960s,
     angelRed1960s,
-    crownWarm,
+    crownRed,
     crownWhite,
     stripeWhiteMat1960s: mats.stripeWhite1960s,
     stripeTealMat1960s: mats.stripeTeal1960s,
     bandDrumWhiteMat1960s: mats.bandDrumWhite1960s,
     letterFaceRedMat1960s: mats.letterFaceRed1960s,
-    angelPlateWhiteMat1960s: mats.angelPlateWhite1960s,
+    angelFaceMat1960s,
     neonCoolBounce: lights.neonCoolBounce,
     neonWarmBounce: lights.neonWarmBounce,
     getEra: () => currentEra,
@@ -226,6 +227,7 @@ async function init() {
 
   let rotateOn = true;
   let rotSpeed = 1.0;
+  let timeOverride = null;
 
   function applyEnv(mode) {
     pipeline.setEnvMode(mode);
@@ -360,6 +362,15 @@ async function init() {
 
   const envParam = urlParams.get('env');
   const initialEnv = (envParam === 'day' || envParam === 'dusk' || envParam === 'night') ? envParam : 'night';
+  const flashParam = urlParams.get('flash');
+  if (flashParam === 'all' || flashParam === 'cam' || flashParam === 'off') {
+    flasherCtrl.setMode(flashParam);
+    document.querySelectorAll('.flash-btn').forEach((x) => x.classList.toggle('active', x.dataset.flash === flashParam));
+  }
+  if (urlParams.get('t') !== null) {
+    const tv = parseFloat(urlParams.get('t'));
+    if (!Number.isNaN(tv)) timeOverride = tv;
+  }
   if (urlParams.get('rot') === '0') {
     rotateOn = false;
     const chk = document.getElementById('chk-rotate');
@@ -378,7 +389,17 @@ async function init() {
     applyEra,
     applyEnv,
     applyPaletteMode,
-    setFlashMode: (m) => flasherCtrl.setMode(m),
+    setFlashMode: (m) => {
+      flasherCtrl.setMode(m);
+      document.querySelectorAll('.flash-btn').forEach((x) => x.classList.toggle('active', x.dataset.flash === m));
+    },
+    setTimeOverride: (sec) => {
+      timeOverride = sec;
+      if (sec !== null) {
+        flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true);
+        pipeline.renderFrame();
+      }
+    },
     setBandAngle: (a) => {
       gBandRotor.rotation.y = a;
       gBand.rotation.y = a;
@@ -392,17 +413,17 @@ async function init() {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+    const t = (timeOverride !== null) ? timeOverride : clock.elapsedTime;
 
     if (rotateOn) {
-      const dAng = dt * (Math.PI * 2 / 24) * rotSpeed;
+      const dAng = dt * (Math.PI * 2 / 32) * rotSpeed;
       gBandRotor.rotation.y -= dAng;
       gBand.rotation.y -= dAng;
       gBand1960s.rotation.y -= dAng;
       if (gPinion) gPinion.rotation.y += dAng * (48 / 12);
     }
 
-    flasherCtrl.update(dt, t, pipeline.getEnvMode());
+    flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null);
     const radius = camCtrl.update();
     buildingCtrl.updateLOD(radius);
     pipeline.renderFrame();

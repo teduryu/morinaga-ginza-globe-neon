@@ -20,16 +20,18 @@ export const BAND_R_1960S = 6.36;    // 赤道白ネオン帯 実測比 BAND_D /
 export const BAND_H_1960S = 2.38;    // 赤道白ネオン帯 高さ
 export const LETTER_H_1960S = 1.72;  // 赤道白帯上の赤色立体文字高さ
 
-// 7 Authentic 1953 Neon Colors (濃赤, 赤, 青, 濃青, 白, 黄, 緑)
+// 7 Authentic 1953 Neon Colors (濃赤, 赤, 青, 濃青, 白, 黄, 緑) + 1960s archival colors
 export const NEON_PALETTE = {
   deepRed:    0xff0e06,
   crimson:    0xff0408,
+  rosePink:   0xff2b55,
   red:        0xff200c,
   blue:       0x33b8ff,
   deepBlue:   0x1d52ff,
   white:      0xfff8e8,
   coolWhite:  0xf2fbff,
   mintWhite:  0xd4fff0,
+  warmGold:   0xffd268,
   emerald:    0x1ce880,
   yellow:     0xffdc2e,
   warmCrown:  0xffe694,
