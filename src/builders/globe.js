@@ -5,7 +5,7 @@ import {
 
 /**
  * Builds the sealed paneled metal globe shell with circular hatches, 36x17
- * meridian/latitude neon grids, 18 tilted 5-pointed star motifs, and top spire beacon.
+ * meridian/latitude neon grids, 16 tilted 5-pointed star motifs, and top spire beacon.
  */
 export function buildGlobeAndSpire(ctx) {
   const {
@@ -27,7 +27,6 @@ export function buildGlobeAndSpire(ctx) {
     addCylinderBetween(gShell, ph.clone().addScaledVector(nh, -0.04), ph.clone().addScaledVector(nh, 0.035), 0.24, 0.24, mats.steelDark, 16);
     addCylinderBetween(gShell, ph.clone().addScaledVector(nh, 0.035), ph.clone().addScaledVector(nh, 0.055), 0.19, 0.19, mats.steelPainted, 16);
   }
-  const merPalette = [NEON_PALETTE.blue, NEON_PALETTE.deepBlue, NEON_PALETTE.white, NEON_PALETTE.green];
   const latPalette = [
     NEON_PALETTE.deepRed, NEON_PALETTE.red, NEON_PALETTE.yellow, NEON_PALETTE.blue, NEON_PALETTE.white,
     NEON_PALETTE.white, NEON_PALETTE.blue, NEON_PALETTE.yellow, NEON_PALETTE.red, NEON_PALETTE.deepRed
@@ -77,11 +76,10 @@ export function buildGlobeAndSpire(ctx) {
 
   for (let li = 0; li < LAT_DEGS.length; li++) {
     const lat = LAT_DEGS[li];
-    const rPts = [], tPts = [];
+    const rPts = [];
     for (let i = 0; i < 48; i++) {
       const lon = (i * 360) / 48;
       rPts.push(spherePt(SPHERE_R, lat, lon));
-      tPts.push(spherePt(SPHERE_R + 0.095, lat, lon));
     }
     addTubePath(gSphere, rPts, 0.040, mats.steelPainted, true, 6, 1.2);
     const lGroup = new THREE.Group();

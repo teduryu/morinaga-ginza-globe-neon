@@ -16,7 +16,7 @@ export function createFlasherController(ctx) {
   const {
     // 1953 Original
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
-    rimRed, letterWhite, letterYellow, spireWhite, spireYellow,
+    letterWhite, letterYellow, spireWhite, spireYellow,
     letterFaceMat,
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
@@ -119,7 +119,6 @@ export function createFlasherController(ctx) {
         setPair(item.pair, f);
       });
 
-      setPair(rimRed, activeFactor);
       setPair(letterWhite, activeFactor);
       setPair(letterYellow, activeFactor);
       if (letterFaceMat) {

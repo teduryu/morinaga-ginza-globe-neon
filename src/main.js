@@ -45,7 +45,8 @@ async function init() {
   const gSpire = new THREE.Group();
   const gNeon = new THREE.Group();
   const gHW = new THREE.Group();
-  gEra1953.add(gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW);
+  const gMaint1953 = new THREE.Group();
+  gEra1953.add(gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW, gMaint1953);
 
   // 1960s-1983 Remodeled sub-groups
   const gSphere1960s = new THREE.Group();
@@ -65,8 +66,6 @@ async function init() {
   const meridianNeonGroups = [];
   const latitudeNeonGroups = [];
   const starNeonGroups = [];
-  const bandNeonMeshes = [];
-  const bandHWMeshes = [];
   const instInsulators = [];
   const instBolts = [];
   const instBoots = [];
@@ -89,13 +88,14 @@ async function init() {
     gBuilding, gTruss, gMaint,
     gBand: gBandRotor,
     gHW: gHWShared,
-    gSphere: gSphereShared,
+    gSphere1953: gSphere,
+    gMaint1953,
     mats,
     instInsulators: sharedInsulators,
     instBolts: sharedBolts,
     instBoots: sharedBoots,
   };
-  const { gPinion, rivetCount } = buildLowerTrussAndMaintenance(sharedCtx);
+  const { gPinion, trussRivetCount, sphereRivetCount1953 } = buildLowerTrussAndMaintenance(sharedCtx);
   const buildingCtrl = buildFujikoshiBuilding(sharedCtx);
   buildHardwareInstances(gHWShared, sharedInsulators, sharedBolts, sharedBoots, mats);
 
@@ -104,13 +104,13 @@ async function init() {
     scene, renderer,
     gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW,
     mats, makeNeonMaterial, addNeonTube: addNeonTube1953,
-    meridianNeonGroups, latitudeNeonGroups, starNeonGroups, bandNeonMeshes, bandHWMeshes,
+    meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
     instInsulators, instBolts, instBoots,
   };
   const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx1953);
   const {
     gBandNeon, gBandHW, bandInsList, bandBootList,
-    rimRed, letterWhite, letterYellow,
+    letterWhite, letterYellow,
   } = buildRotatingLetteringBand(ctx1953, glyphPaths);
 
   buildHardwareInstances(gHW, instInsulators, instBolts, instBoots, mats);
@@ -166,12 +166,12 @@ async function init() {
     // Update live hardware telemetry
     if (is53) {
       setStat('stat-ins', (sharedInsulators.length + instInsulators.length + bandInsList.length).toLocaleString());
-      setStat('stat-blt', (sharedBolts.length + instBolts.length + rivetCount).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts.length + trussRivetCount + sphereRivetCount1953).toLocaleString());
       setStat('stat-boot', (sharedBoots.length + instBoots.length + bandBootList.length).toLocaleString());
       setStat('stat-neon-m', Math.round(totalNeonMeters1953).toLocaleString() + ' m');
     } else {
       setStat('stat-ins', (sharedInsulators.length + instInsulators1960s.length + bandInsList1960s.length).toLocaleString());
-      setStat('stat-blt', (sharedBolts.length + instBolts1960s.length + rivetCount).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts1960s.length + trussRivetCount).toLocaleString());
       setStat('stat-boot', (sharedBoots.length + instBoots1960s.length + bandBootList1960s.length).toLocaleString());
       setStat('stat-neon-m', Math.round(totalNeonMeters1960s).toLocaleString() + ' m');
     }
@@ -200,7 +200,6 @@ async function init() {
     meridianNeonGroups,
     latitudeNeonGroups,
     starNeonGroups,
-    rimRed,
     letterWhite,
     letterYellow,
     spireWhite,
@@ -347,7 +346,7 @@ async function init() {
       gHW1960s.visible = v;
       gBandHW1960s.visible = v;
     }],
-    ['lyr-maint', () => { gMaint.visible = document.getElementById('lyr-maint').checked; }],
+    ['lyr-maint', () => { const v = document.getElementById('lyr-maint').checked; gMaint.visible = v; gMaint1953.visible = v; }],
     ['lyr-wire', () => {
       const w = document.getElementById('lyr-wire').checked;
       Object.values(mats).forEach((m) => { if ('wireframe' in m) m.wireframe = w; });
