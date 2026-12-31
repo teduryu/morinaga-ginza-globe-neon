@@ -4,11 +4,469 @@ import {
 import { addCylinderBetween, addTubePath } from '../core/geometry.js';
 
 /**
- * Builds the 1960s-1983 equatorial rotating white-neon background drum band:
+ * Generates a crisp 1024x1024 procedural texture of the authentic 6th-generation
+ * Morinaga Angel Mark (used 1951–1986, spanning the entire 1953–1983 lifespan of
+ * the Ginza Morinaga Globe Neon):
+ * - Bold crimson circular outer ring on a luminous white acrylic signboard
+ * - Downward-diving cherub with plump torso, bent baby legs & angled bare feet
+ * - Wide symmetric layered feathered wings (8 scalloped flight feathers per wing)
+ * - Curly-haired cherub head & gentle face looking slightly downward
+ * - Chubby arms gripping the bold serif "TM" monogram (Taichiro Morinaga) at bottom
+ */
+function buildSixthGenAngelTexture() {
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  const RED = '#d40a14';
+  const RED_DARK = '#b80610';
+  const WHITE = '#fafaf7';
+
+  // 1. Luminous white acrylic signboard background with subtle edge bevel shading
+  ctx.fillStyle = WHITE;
+  ctx.fillRect(0, 0, size, size);
+
+  const bgGrad = ctx.createRadialGradient(512, 512, 120, 512, 512, 560);
+  bgGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  bgGrad.addColorStop(0.82, 'rgba(220,232,242,0.08)');
+  bgGrad.addColorStop(1.0, 'rgba(180,192,204,0.22)');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 2. Outer crimson circular ring (signature framing of the 1951–1986 6th-gen Angel Mark)
+  ctx.beginPath();
+  ctx.arc(512, 512, 434, 0, Math.PI * 2);
+  ctx.lineWidth = 26;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  // Helper to draw one detailed feathered wing (right side; mirrored for left side)
+  function drawFeatheredWing(mirrorSign) {
+    ctx.save();
+    ctx.translate(512, 512);
+    ctx.scale(mirrorSign, 1);
+
+    // Outer wing silhouette with 8 gracefully rounded scalloped flight feathers
+    ctx.beginPath();
+    ctx.moveTo(64, -46);
+    // Upper sweep rising gently toward wingtip
+    ctx.bezierCurveTo(152, -56, 250, -82, 348, -118);
+    ctx.quadraticCurveTo(376, -126, 380, -106);
+    // 8 scalloped primary & secondary flight feather tips [cx, cy, ex, ey]
+    const scallops = [
+      [372, -76, 346, -66],
+      [348, -36, 318, -28],
+      [318,  -2, 286,   6],
+      [284,  30, 252,  36],
+      [248,  58, 214,  60],
+      [208,  78, 174,  76],
+      [164,  90, 132,  84],
+      [116,  92,  86,  78],
+    ];
+    for (const [cx1, cy1, ex, ey] of scallops) {
+      ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+    }
+    ctx.quadraticCurveTo(70, 64, 60, 32);
+    ctx.closePath();
+
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+    ctx.lineWidth = 10.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+
+    // Inner flight feather vane lines radiating from upper covert arc to each scallop notch
+    const featherRoots = [
+      [268, -74, 346, -66],
+      [240, -60, 318, -28],
+      [210, -48, 286,   6],
+      [182, -34, 252,  36],
+      [156, -20, 214,  60],
+      [130,  -6, 174,  76],
+      [106,   8, 132,  84],
+    ];
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = RED;
+    for (const [rx, ry, tx, ty] of featherRoots) {
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.quadraticCurveTo((rx + tx) * 0.52, (ry + ty) * 0.52 - 6, tx, ty);
+      ctx.stroke();
+    }
+
+    // Upper covert feather tier (2 scalloped rows near the shoulder)
+    ctx.beginPath();
+    ctx.moveTo(78, -20);
+    ctx.quadraticCurveTo(156, -30, 278, -78);
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(86, 12);
+    ctx.quadraticCurveTo(150, 2, 234, -40);
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+
+    // Fine covert scallops
+    for (let k = 0; k < 5; k++) {
+      const u = k / 4;
+      const sx = 98 + u * 136;
+      const sy = -18 - u * 44;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 13, 0.25, Math.PI * 0.85);
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = RED;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Draw left & right feathered wings first (behind cherub body & head)
+  drawFeatheredWing(-1);
+  drawFeatheredWing(1);
+
+  // 3. Cherub's raised plump body & bent baby legs/feet (exact 1951–1986 6th-gen pose)
+  ctx.save();
+  ctx.translate(512, 512);
+
+  // Right leg (behind left leg, raised higher with cute curved foot pointing slightly up-left)
+  ctx.beginPath();
+  ctx.moveTo(-2, -195);
+  ctx.bezierCurveTo(-18, -242, -12, -296, 8, -326);
+  // Ankle & cute little bare foot with heel + arch + toes
+  ctx.quadraticCurveTo(18, -346, 46, -346);
+  ctx.quadraticCurveTo(68, -346, 68, -326);
+  ctx.quadraticCurveTo(68, -304, 46, -294);
+  ctx.bezierCurveTo(54, -264, 58, -228, 48, -192);
+  ctx.closePath();
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  // Left bent baby leg (kicked out-left at the knee with little sole/foot tucked inward)
+  ctx.beginPath();
+  ctx.moveTo(-66, -184);
+  ctx.bezierCurveTo(-108, -214, -112, -266, -78, -292);
+  // Little bare foot sole turned slightly inward
+  ctx.quadraticCurveTo(-56, -310, -32, -296);
+  ctx.quadraticCurveTo(-14, -284, -20, -262);
+  ctx.quadraticCurveTo(-26, -244, -46, -238);
+  ctx.quadraticCurveTo(-36, -214, -10, -196);
+  ctx.closePath();
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  // Delicate toe markings on both bare baby feet
+  ctx.lineWidth = 5.5;
+  ctx.strokeStyle = RED;
+  for (const [fx, fy, dx, dy] of [
+    [54, -342, 10, -4], [58, -332, 10, 0], [56, -322, 9, 4],
+    [-46, -296, 6, -9], [-36, -292, 8, -7], [-28, -284, 8, -4],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + dx, fy + dy);
+    ctx.stroke();
+  }
+
+  // Plump rounded baby torso & buttocks curving smoothly above the wings
+  ctx.beginPath();
+  ctx.moveTo(-78, -42);
+  ctx.bezierCurveTo(-116, -92, -108, -168, -64, -196);
+  ctx.bezierCurveTo(-34, -214, 42, -212, 72, -190);
+  ctx.bezierCurveTo(114, -158, 112, -88, 76, -42);
+  ctx.closePath();
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 11;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  // Subtle baby hip/buttock contour curve
+  ctx.beginPath();
+  ctx.moveTo(-22, -166);
+  ctx.quadraticCurveTo(4, -152, 26, -168);
+  ctx.lineWidth = 7.5;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  // 4. Chubby arms curving down to clasp the "TM" monogram crossbar
+  for (const sgn of [-1, 1]) {
+    ctx.save();
+    ctx.scale(sgn, 1);
+    ctx.beginPath();
+    ctx.moveTo(76, 46);
+    ctx.bezierCurveTo(132, 66, 138, 138, 92, 178);
+    ctx.bezierCurveTo(72, 194, 46, 190, 44, 168);
+    ctx.bezierCurveTo(42, 148, 66, 144, 72, 120);
+    ctx.bezierCurveTo(78, 96, 62, 82, 46, 76);
+    ctx.closePath();
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+    ctx.lineWidth = 10.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. Bold Serif "TM" Monogram (Taichiro Morinaga initials) grasped by the cherub
+  function traceTPath() {
+    ctx.beginPath();
+    ctx.moveTo(-98, 146);
+    ctx.lineTo(98, 146);
+    ctx.lineTo(98, 184);
+    ctx.lineTo(22, 184);
+    ctx.lineTo(22, 286);
+    ctx.lineTo(-22, 286);
+    ctx.lineTo(-22, 184);
+    ctx.lineTo(-98, 184);
+    ctx.closePath();
+  }
+
+  function traceMPath() {
+    ctx.beginPath();
+    ctx.moveTo(-144, 196);
+    ctx.lineTo(-70, 196);
+    ctx.lineTo(0, 290);
+    ctx.lineTo(70, 196);
+    ctx.lineTo(144, 196);
+    ctx.lineTo(144, 224);
+    ctx.lineTo(122, 224);
+    ctx.lineTo(122, 332);
+    ctx.lineTo(148, 332);
+    ctx.lineTo(148, 362);
+    ctx.lineTo(62, 362);
+    ctx.lineTo(62, 332);
+    ctx.lineTo(84, 332);
+    ctx.lineTo(84, 250);
+    ctx.lineTo(0, 354);
+    ctx.lineTo(-84, 250);
+    ctx.lineTo(-84, 332);
+    ctx.lineTo(-62, 332);
+    ctx.lineTo(-62, 362);
+    ctx.lineTo(-148, 362);
+    ctx.lineTo(-148, 332);
+    ctx.lineTo(-122, 332);
+    ctx.lineTo(-122, 224);
+    ctx.lineTo(-144, 224);
+    ctx.closePath();
+  }
+
+  // Clean filled bold serif M & T with crisp white separation halo
+  traceMPath();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = WHITE;
+  ctx.stroke();
+  ctx.fillStyle = RED_DARK;
+  ctx.fill();
+
+  traceTPath();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = WHITE;
+  ctx.stroke();
+  ctx.fillStyle = RED;
+  ctx.fill();
+
+  // Re-draw little hands gripping over the top edge of T crossbar
+  for (const sgn of [-1, 1]) {
+    ctx.save();
+    ctx.scale(sgn, 1);
+    ctx.beginPath();
+    ctx.ellipse(66, 162, 26, 18, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 6. Cherub's Head, Curly Hair & Gentle Face (center)
+  ctx.beginPath();
+  ctx.ellipse(0, 24, 96, 90, 0, 0, Math.PI * 2);
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 11.5;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  const curls = [
+    [-76, -12, 24], [-52, -46, 28], [-16, -64, 30],
+    [22, -64, 30],  [56, -44, 27],  [78, -10, 23],
+  ];
+  for (const [hx, hy, hr] of curls) {
+    ctx.beginPath();
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+  }
+  ctx.lineWidth = 6.5;
+  ctx.strokeStyle = RED;
+  for (const [sx, sy, r] of [[-46, -44, 12], [-8, -58, 13], [28, -56, 13], [56, -38, 11]]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0.3, Math.PI * 1.45);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(0, 34, 80, 72, 0, 0, Math.PI * 2);
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-74, 8);
+  ctx.quadraticCurveTo(-48, -24, -18, -12);
+  ctx.quadraticCurveTo(0, -28, 20, -12);
+  ctx.quadraticCurveTo(50, -24, 74, 8);
+  ctx.lineWidth = 7.5;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(0, 24, 96, 90, 0, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.lineWidth = 11;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(sgn * 18, 22);
+    ctx.quadraticCurveTo(sgn * 38, 10, sgn * 56, 22);
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(sgn * 18, 42);
+    ctx.quadraticCurveTo(sgn * 36, 54, sgn * 54, 40);
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = RED;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(sgn * 36, 46, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = RED;
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 64, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.lineWidth = 6.5;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(-18, 84);
+  ctx.quadraticCurveTo(0, 96, 18, 84);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = RED;
+  ctx.stroke();
+
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Builds a smoothly curved cylindrical shield/plaque mesh conforming to the
+ * equatorial drum curvature, with outward-facing front UVs (left-to-right).
+ */
+function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, frontMat, sideMat) {
+  const group = new THREE.Group();
+  const segU = 20;
+  const segV = 12;
+  const yBot = SPHERE_CY - plaqueH * 0.5;
+
+  const posF = [];
+  const uvF = [];
+  const idxF = [];
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    const y = yBot + v * plaqueH;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const th = thCenter + halfAngle - u * (halfAngle * 2);
+      posF.push(rFront * Math.cos(th), y, rFront * Math.sin(th));
+      uvF.push(u, v);
+    }
+  }
+  const stride = segU + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const i00 = iv * stride + iu;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      idxF.push(i00, i10, i11, i00, i11, i01);
+    }
+  }
+  const geoF = new THREE.BufferGeometry();
+  geoF.setAttribute('position', new THREE.Float32BufferAttribute(posF, 3));
+  geoF.setAttribute('uv', new THREE.Float32BufferAttribute(uvF, 2));
+  geoF.setIndex(idxF);
+  geoF.computeVertexNormals();
+  group.add(new THREE.Mesh(geoF, frontMat));
+
+  const posS = [];
+  const idxS = [];
+  function pushQuad(a, b, c, d) {
+    const base = posS.length / 3;
+    posS.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, d.x, d.y, d.z);
+    idxS.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const cylPt = (r, th, y) => new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th));
+
+  for (let iu = 0; iu < segU; iu++) {
+    const th0 = thCenter + halfAngle - (iu / segU) * (halfAngle * 2);
+    const th1 = thCenter + halfAngle - ((iu + 1) / segU) * (halfAngle * 2);
+    const yTop = yBot + plaqueH;
+    pushQuad(cylPt(rFront, th0, yTop), cylPt(rFront, th1, yTop), cylPt(rBack, th1, yTop), cylPt(rBack, th0, yTop));
+    pushQuad(cylPt(rBack, th0, yBot), cylPt(rBack, th1, yBot), cylPt(rFront, th1, yBot), cylPt(rFront, th0, yBot));
+  }
+  const thLeft = thCenter + halfAngle;
+  const thRight = thCenter - halfAngle;
+  for (let iv = 0; iv < segV; iv++) {
+    const y0 = yBot + (iv / segV) * plaqueH;
+    const y1 = yBot + ((iv + 1) / segV) * plaqueH;
+    pushQuad(cylPt(rBack, thLeft, y0), cylPt(rFront, thLeft, y0), cylPt(rFront, thLeft, y1), cylPt(rBack, thLeft, y1));
+    pushQuad(cylPt(rFront, thRight, y0), cylPt(rBack, thRight, y0), cylPt(rBack, thRight, y1), cylPt(rFront, thRight, y1));
+  }
+  const geoS = new THREE.BufferGeometry();
+  geoS.setAttribute('position', new THREE.Float32BufferAttribute(posS, 3));
+  geoS.setIndex(idxS);
+  geoS.computeVertexNormals();
+  group.add(new THREE.Mesh(geoS, sideMat));
+
+  return group;
+}
+
+/**
+ * Builds the 1960s-1983 equatorial white-neon background drum band:
  * - Solid white-painted cylindrical drum with dark upper/lower overhang flanges & soffit
  * - 11 dense horizontal rings of cool-white neon tubing forming the luminous white ground
+ * - Upper & lower crimson-rose rim neon trim rings (verified in 1966 8mm color footage)
  * - Bold red 3D channel letters ("森永ミルクキャラメル" / "森永チョコレート") with red neon
- * - Two protruding white Morinaga Angel Mark emblem plaques with red neon outline & angel motif
+ * - Two curved protruding white plaques bearing the high-fidelity 1951–1986 6th-gen
+ *   Morinaga Angel Mark (cherub + feathered wings + TM monogram) with 3D circular red neon ring
  */
 export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const {
@@ -19,21 +477,33 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const gBandHW1960s = new THREE.Group();
   gBand1960s.add(gBandNeon1960s, gBandHW1960s);
 
-  const R = BAND_R_1960S;       // 6.22 m
+  const R = BAND_R_1960S;       // 6.36 m
   const H = BAND_H_1960S;       // 2.38 m
   const halfH = H * 0.5;        // 1.19 m
   const yTrackTop = SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
   const yTrackBot = SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
 
-  // Neon material pairs for the 1960s equatorial band
   const bandGroundWhite = makeNeonMaterial(NEON_PALETTE.coolWhite, NEON_PALETTE.coolWhite);
+  const bandRimRed1960s = makeNeonMaterial(NEON_PALETTE.rosePink, NEON_PALETTE.crimson);
   const letterRed1960s = makeNeonMaterial(NEON_PALETTE.crimson, NEON_PALETTE.crimson);
   const angelRed1960s = makeNeonMaterial(NEON_PALETTE.crimson, NEON_PALETTE.crimson);
   bandGroundWhite.microVar = 1.0;
+  bandRimRed1960s.microVar = 1.0;
   letterRed1960s.microVar = 1.0;
   angelRed1960s.microVar = 1.0;
 
-  // 1. Internal rotating carrier rails & radial struts linking to sphere tracks
+  const angelTex = buildSixthGenAngelTexture();
+  const angelFaceMat1960s = new THREE.MeshStandardMaterial({
+    map: angelTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: angelTex,
+    emissiveIntensity: 0.92,
+    roughness: 0.34,
+    metalness: 0.04,
+    envMapIntensity: 0.18,
+  });
+
+  // 1. Internal carrier rails & radial struts linking to sphere tracks
   const rInnerDrum = R - 0.24;
   for (const yt of [yTrackTop, yTrackBot]) {
     const tPts = [];
@@ -56,7 +526,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     }
   }
 
-  // 2. Solid white cylindrical drum (background reflector behind the white neon ground)
+  // 2. Solid white cylindrical drum
   const drumOuter = new THREE.Mesh(
     new THREE.CylinderGeometry(R, R, H, 72, 1, true),
     mats.bandDrumWhite1960s
@@ -71,7 +541,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   drumInner.position.set(0, SPHERE_CY, 0);
   gBand1960s.add(drumInner);
 
-  // Dark upper & lower overhang flanges (eaves / rim trim clearly visible in 1962 daylight photo)
+  // Dark upper & lower overhang flanges
   for (const sgn of [-1, 1]) {
     const yEdge = SPHERE_CY + sgn * (halfH + 0.035);
     const flange = new THREE.Mesh(
@@ -81,7 +551,6 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     flange.position.set(0, yEdge, 0);
     gBand1960s.add(flange);
 
-    // Tapered soffit / cap closing gap between drum and pleated sphere
     const soffit = new THREE.Mesh(
       new THREE.CylinderGeometry(
         sgn > 0 ? SPHERE_R * 0.97 : R + 0.12,
@@ -94,7 +563,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     gBand1960s.add(soffit);
   }
 
-  // Subtle vertical panel seam lines around the white drum (matching 24-bay sheet-metal joints)
+  // Subtle vertical panel seam lines around the white drum
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI * 2) / 24;
     const ca = Math.cos(a), sa = Math.sin(a);
@@ -106,7 +575,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     );
   }
 
-  // 3. Dense 11-row horizontal white neon tubing wrapping the entire equatorial band ("地の白ネオン")
+  // 3. Dense 11-row horizontal white neon tubing wrapping the equatorial band ("地の白ネオン")
   const bandInsList1960s = [];
   const bandBootList1960s = [];
   const nWhiteRows = 11;
@@ -122,7 +591,6 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     }
     addNeonTube(gBandNeon1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
 
-    // Porcelain insulators supporting the horizontal white neon rows
     if (row % 2 === 0) {
       for (let i = 0; i < 36; i++) {
         const a = (i * Math.PI * 2) / 36;
@@ -134,6 +602,18 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
         });
       }
     }
+  }
+
+  // Upper & lower crimson-rose trim neon rings framing the equatorial band (1966 8mm footage)
+  for (const sgn of [-1, 1]) {
+    const yTrim = SPHERE_CY + sgn * (halfH - 0.055);
+    const rTrim = R + 0.148;
+    const pts = [];
+    for (let i = 0; i < 72; i++) {
+      const a = (i * Math.PI * 2) / 72;
+      pts.push(new THREE.Vector3(rTrim * Math.cos(a), yTrim, rTrim * Math.sin(a)));
+    }
+    addNeonTube(gBandNeon1960s, pts, 0.024, bandRimRed1960s, true, 1.0, 2.35);
   }
 
   // 4. Red 3D raised channel letters floating in front of the white neon ground
@@ -151,7 +631,6 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       nOut.z * rv + tRight.z * (xn * charW)
     );
 
-    // Standoff mounting pins anchoring the raised letter onto the white drum
     for (const [sx, sy] of [[-0.25, 0.28], [0.25, 0.28], [-0.25, -0.28], [0.25, -0.28]]) {
       addCylinderBetween(
         gBand1960s,
@@ -263,75 +742,46 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     }
   }
 
-  // 5. Morinaga Angel Mark Emblem Plaque (NEONミュージアム夜景クローズアップ準拠)
-  // Protruding white shield/rounded-square plaque slightly taller at top edge, with red neon Angel silhouette
+  // 5. High-Fidelity 6th-Generation Morinaga Angel Mark Plaque (1951–1986)
   function addAngelEmblem(thCenter, plaqueW) {
-    const rBack = R + 0.07;
-    const rFront = R + 0.21;
-    const rNeon = R + 0.255;
-    const plaqueH = H + 0.34; // protrudes ~0.17m above & below the white band edge
-    const nOut = new THREE.Vector3(Math.cos(thCenter), 0, Math.sin(thCenter));
-    const tRight = new THREE.Vector3(-Math.sin(thCenter), 0, Math.cos(thCenter));
-    const pt = (u, v, rv) => new THREE.Vector3(
-      nOut.x * rv + tRight.x * (u * plaqueW * 0.5),
-      SPHERE_CY + v * plaqueH * 0.5,
-      nOut.z * rv + tRight.z * (u * plaqueW * 0.5)
+    const rBack = R + 0.08;
+    const rFront = R + 0.215;
+    const rNeon = R + 0.246;
+    const plaqueH = H + 0.34;
+    const plaqueArcW = Math.max(plaqueW, plaqueH * 0.96);
+    const halfAngle = (plaqueArcW * 0.5) / rFront;
+
+    const plaqueGroup = buildCurvedPlaqueMeshes(
+      thCenter, halfAngle, plaqueH, rBack, rFront,
+      angelFaceMat1960s, mats.steelDark
     );
+    gBand1960s.add(plaqueGroup);
 
-    // Backing box (shield / chamfered plaque)
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(plaqueW, plaqueH, rFront - rBack),
-      mats.angelPlateWhite1960s
-    );
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nOut);
-    box.position.copy(nOut).multiplyScalar((rFront + rBack) * 0.5).setY(SPHERE_CY);
-    box.quaternion.copy(q);
-    gBand1960s.add(box);
-
-    // Red outer emblem border frame (crisp rounded-corner rectangle)
-    const framePts = [
-      pt(-0.76, -0.86, rNeon), pt(0.76, -0.86, rNeon),
-      pt(0.86, -0.76, rNeon),  pt(0.86, 0.76, rNeon),
-      pt(0.76, 0.86, rNeon),   pt(-0.76, 0.86, rNeon),
-      pt(-0.86, 0.76, rNeon),  pt(-0.86, -0.76, rNeon),
-    ];
-    addNeonTube(gBandNeon1960s, framePts, 0.018, angelRed1960s, true, 1.0, 1.9);
-
-    // Stylized Morinaga Angel (head halo, spread wings sweeping up-left/up-right, lower body)
-    const wingsPts = [
-      pt(-0.68, 0.45, rNeon), pt(-0.46, 0.56, rNeon), pt(-0.18, 0.24, rNeon),
-      pt(0.00, 0.14, rNeon),
-      pt(0.18, 0.24, rNeon), pt(0.46, 0.56, rNeon), pt(0.68, 0.45, rNeon),
-      pt(0.50, 0.02, rNeon), pt(0.16, -0.18, rNeon), pt(0.00, -0.58, rNeon),
-      pt(-0.16, -0.18, rNeon), pt(-0.50, 0.02, rNeon),
-    ];
-    addNeonTube(gBandNeon1960s, wingsPts, 0.018, angelRed1960s, true, 1.2, 1.9);
-
-    // Angel head circle
-    const headPts = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI * 2) / 12;
-      headPts.push(pt(0.16 * Math.cos(a), 0.38 + 0.13 * Math.sin(a), rNeon));
+    const circleFrac = 434 / 512;
+    const circPts = [];
+    const nSegs = 64;
+    for (let i = 0; i < nSegs; i++) {
+      const a = (i * Math.PI * 2) / nSegs;
+      const uOff = Math.cos(a) * circleFrac;
+      const vOff = Math.sin(a) * circleFrac;
+      const th = thCenter - uOff * halfAngle;
+      const y = SPHERE_CY + vOff * (plaqueH * 0.5);
+      circPts.push(new THREE.Vector3(rNeon * Math.cos(th), y, rNeon * Math.sin(th)));
     }
-    addNeonTube(gBandNeon1960s, headPts, 0.016, angelRed1960s, true, 1.0, 1.9);
+    addNeonTube(gBandNeon1960s, circPts, 0.020, angelRed1960s, true, 1.0, 2.0);
   }
 
-  // 6. Authentic 1960s-1983 Equatorial Layout:
-  // Front half: "森永ミルクキャラメル" (with diagonal stepped ミ/ル/ク per 1962 daylight photo)
-  // Separator: Angel Mark
-  // Back half: "森永チョコレート" (7 bold chars per 1962 daylight & 1971 night photos)
-  // Separator: Angel Mark
-  // [char, advanceWt, glyphWWt, heightScale, yOffset]
+  // 6. Authentic 1960s-1983 Equatorial Layout
   const layout1960s = [
-    ['ANGEL', 1.15, 0.92, 1.00, 0.00],
-    ['森', 1.04, 1.04, 1.04, 0.00], ['永', 1.04, 1.04, 1.04, 0.00],
-    ['ミ', 0.46, 0.56, 0.46, 0.46], ['ル', 0.46, 0.56, 0.46, 0.00], ['ク', 0.46, 0.56, 0.46, -0.46],
-    ['キ', 1.04, 1.04, 1.02, 0.00], ['ャ', 0.86, 0.86, 0.86, 0.02], ['ラ', 0.98, 0.98, 1.02, 0.00],
-    ['メ', 0.98, 0.98, 1.02, 0.00], ['ル', 0.98, 0.98, 1.02, 0.00],
-    ['ANGEL', 1.15, 0.92, 1.00, 0.00],
-    ['森', 1.12, 1.10, 1.04, 0.00], ['永', 1.12, 1.10, 1.04, 0.00],
-    ['チ', 1.08, 1.06, 1.02, 0.00], ['ョ', 0.92, 0.90, 0.88, 0.02], ['コ', 1.06, 1.04, 1.02, 0.00],
-    ['レ', 1.06, 1.04, 1.02, 0.00], ['ー', 0.88, 0.90, 0.90, 0.00], ['ト', 1.04, 1.02, 1.02, 0.00],
+    ['ANGEL', 1.38, 1.24, 1.00, 0.00],
+    ['森', 1.02, 1.02, 1.04, 0.00], ['永', 1.02, 1.02, 1.04, 0.00],
+    ['ミ', 0.45, 0.55, 0.46, 0.46], ['ル', 0.45, 0.55, 0.46, 0.00], ['ク', 0.45, 0.55, 0.46, -0.46],
+    ['キ', 1.02, 1.02, 1.02, 0.00], ['ャ', 0.84, 0.84, 0.86, 0.02], ['ラ', 0.96, 0.96, 1.02, 0.00],
+    ['メ', 0.96, 0.96, 1.02, 0.00], ['ル', 0.96, 0.96, 1.02, 0.00],
+    ['ANGEL', 1.38, 1.24, 1.00, 0.00],
+    ['森', 1.10, 1.08, 1.04, 0.00], ['永', 1.10, 1.08, 1.04, 0.00],
+    ['チ', 1.06, 1.04, 1.02, 0.00], ['ョ', 0.90, 0.88, 0.88, 0.02], ['コ', 1.04, 1.02, 1.02, 0.00],
+    ['レ', 1.04, 1.02, 1.02, 0.00], ['ー', 0.86, 0.88, 0.90, 0.00], ['ト', 1.02, 1.00, 1.02, 0.00],
   ];
 
   const totalW = layout1960s.reduce((s, it) => s + it[1], 0);
@@ -339,7 +789,6 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const slotScale = (circ * 0.94) / totalW;
   const gapRad = (circ * 0.06) / layout1960s.length / (R + 0.19);
 
-  // Align initial angle so "森永チョコレート" or "森永ミルクキャラメル" faces front camera cleanly
   let curTh = Math.PI * 1.02;
   for (const [ch, advWt, gwWt, hSc, yOff] of layout1960s) {
     const charW = gwWt * slotScale * 0.92;
@@ -347,7 +796,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     const dTh = (advWt * slotScale) / (R + 0.19) + gapRad;
     const thC = curTh - dTh * 0.5;
     if (ch === 'ANGEL') {
-      addAngelEmblem(thC, charW * 1.05);
+      addAngelEmblem(thC, charW * 1.02);
     } else if (GLYPH_PATHS[ch]) {
       addRaisedRedLetter(GLYPH_PATHS[ch], thC, charW, charH, yOff);
     }
@@ -360,7 +809,9 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     bandInsList1960s,
     bandBootList1960s,
     bandGroundWhite,
+    bandRimRed1960s,
     letterRed1960s,
     angelRed1960s,
+    angelFaceMat1960s,
   };
 }

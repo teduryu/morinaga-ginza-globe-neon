@@ -57,9 +57,10 @@ function makeSegmentCylinderGeo(p0, p1, radius, segs = 5) {
 /**
  * Builds the 1960s-1983 remodeled Morinaga Globe (designed by Nitto Kokoku Kogyo):
  * - 24 pleated watermelon-like vertical stripes (alternating white & blue-green angled ribs)
- * - Dense horizontal neon rungs mounted on the bright stripes (and optional dual-color dark stripes)
+ * - Dense horizontal neon rungs mounted on the bright stripes (mint-white) and secondary
+ *   alternating stripes (warm gold in 1964 British Pathé archival mode / emerald-blue in 2-color mode)
  * - Polar metal caps & equatorial reinforcement collars
- * - 1960s 8-spoke crown / chandelier neon crest + slender central lightning mast
+ * - 1960s 8-spoke crown / chandelier neon crest with alternating red & white beacon tips (1966 8mm footage)
  */
 export function buildGlobe1960s(ctx) {
   const {
@@ -75,12 +76,6 @@ export function buildGlobe1960s(ctx) {
   const latMax = 76;
   const latSteps = 32;
 
-  // Pleated radius profile within one 15-deg sector (u in [0, 1]):
-  //   0.00 -> valley/seam (white start)
-  //   0.25 -> bright ridge peak (+0.17m)
-  //   0.50 -> seam between white & teal (0.0m)
-  //   0.75 -> teal valley trough (-0.15m)
-  //   1.00 -> seam (next white start)
   function pleatedPt(latDeg, lonDeg, radialOffset = 0) {
     const sectorPos = (((lonDeg % pitchDeg) + pitchDeg) % pitchDeg) / pitchDeg;
     let pleat = 0;
@@ -98,14 +93,12 @@ export function buildGlobe1960s(ctx) {
     return spherePt(r, latDeg, lonDeg);
   }
 
-  // Helper to build one pleated panel band (2 sloped faces meeting at center ridge/trough)
   function buildPleatedStripeMesh(lonStart, lonMid, lonEnd, mat) {
     const pos = [];
     const uvs = [];
     const idx = [];
     const cols = [lonStart, lonMid, lonEnd];
 
-    // Build left slope and right slope as separate quads so face normals stay crisp and sculptural
     for (let side = 0; side < 2; side++) {
       const lA = cols[side];
       const lB = cols[side + 1];
@@ -134,8 +127,6 @@ export function buildGlobe1960s(ctx) {
     return new THREE.Mesh(geo, mat);
   }
 
-  // Build 24 alternating White (bright) and Teal (dark) pleated vertical stripes
-  // Plus dense horizontal neon rungs on each bright stripe (and secondary color rungs on dark stripes)
   const rungLats = [];
   for (let lat = 13.5; lat <= 74.5; lat += 2.0) {
     rungLats.push(lat);
@@ -157,15 +148,14 @@ export function buildGlobe1960s(ctx) {
     const darkMesh = buildPleatedStripeMesh(lonSeam, lonDarkMid, lon1, mats.stripeTeal1960s);
     gShell1960s.add(darkMesh);
 
-    // 3. Structural dark seam rib along the panel joints
+    // 3. Structural dark seam rib along panel joints
     const seamPts = [];
     for (let k = 0; k <= 20; k++) {
       seamPts.push(pleatedPt(latMin + ((latMax - latMin) * k) / 20, lon0, 0.015));
     }
     addTubePath(gSphere1960s, seamPts, 0.022, mats.steelDark, false, 4, 1.0);
 
-    // 4. Dense horizontal neon rungs across the bright white stripe (NEONミュージアム近接写真準拠)
-    // Photo mode: pale mint-white / cool emerald-white (#d4fff0); Color mode: crisp cool-white (#f2fbff)
+    // 4. Primary horizontal neon rungs on the bright white stripes (cool mint-white per 1966 8mm & 1971 photo)
     const brightPair = makeNeonMaterial(NEON_PALETTE.mintWhite, NEON_PALETTE.coolWhite);
     const coreGeos = [];
     const glowGeos = [];
@@ -188,9 +178,11 @@ export function buildGlobe1960s(ctx) {
     gNeon1960s.add(bGrp);
     stripeBrightGroups.push({ group: bGrp, pair: brightPair, sIdx: s });
 
-    // 5. Secondary horizontal neon rungs in the teal stripes (unlit in photo-accurate mode, emerald/blue in dual-color mode)
+    // 5. Secondary horizontal neon rungs in the teal stripes:
+    //    Photo archival mode: warm golden-amber (1964 British Pathé color footage color-shift phase)
+    //    Color research mode: alternating emerald & blue
     const darkHexSeven = (s % 2 === 0) ? NEON_PALETTE.emerald : NEON_PALETTE.blue;
-    const darkPair = makeNeonMaterial(NEON_PALETTE.emerald, darkHexSeven);
+    const darkPair = makeNeonMaterial(NEON_PALETTE.warmGold, darkHexSeven);
     const dCoreGeos = [];
     const dGlowGeos = [];
     for (let ri = 0; ri < rungLats.length; ri += 2) {
@@ -246,18 +238,17 @@ export function buildGlobe1960s(ctx) {
 
   // =========================================================================
   // 1960s TOP CROWN / CHANDELIER NEON CREST + LIGHTNING MAST
-  // (小津『秋刀魚の味』1962年昼間写真 & NEONミュージアム夜景準拠)
+  // (1962年『秋刀魚の味』昼間写真・1963年IMPC映像・1966年8mmカラー映像準拠)
+  // Alternating RED and WHITE twinkling crown tips observed in 1966 8mm footage
   // =========================================================================
   const yBase = SPHERE_CY + SPHERE_R;
-  // Base flange & slender central mast extending up to lightning rod tip
   addCylinderBetween(gSpire1960s, new THREE.Vector3(0, yBase - 0.10, 0), new THREE.Vector3(0, yBase + 0.18, 0), 0.48, 0.38, mats.steelDark, 16);
   addCylinderBetween(gSpire1960s, new THREE.Vector3(0, yBase + 0.18, 0), new THREE.Vector3(0, yBase + 1.95, 0), 0.11, 0.07, mats.steelPainted, 12);
   addCylinderBetween(gSpire1960s, new THREE.Vector3(0, yBase + 1.95, 0), new THREE.Vector3(0, yBase + 2.85, 0), 0.032, 0.008, mats.steelDark, 8);
 
-  const crownWarm = makeNeonMaterial(NEON_PALETTE.warmCrown, NEON_PALETTE.yellow);
-  const crownWhite = makeNeonMaterial(NEON_PALETTE.coolWhite, NEON_PALETTE.mintWhite);
+  const crownRed = makeNeonMaterial(NEON_PALETTE.crimson, NEON_PALETTE.red);
+  const crownWhite = makeNeonMaterial(NEON_PALETTE.coolWhite, NEON_PALETTE.warmCrown);
 
-  // 8-spoke radial crown frame around the central mast
   const nSpokes = 8;
   const rInnerRing = 0.56;
   const rOuterRing = 1.02;
@@ -265,7 +256,6 @@ export function buildGlobe1960s(ctx) {
   const yCrownMid = yBase + 1.04;
   const yCrownTop = yBase + 1.54;
 
-  // Horizontal structural rings connecting the crown fins
   for (const [yR, rR] of [[yCrownBot + 0.18, rOuterRing * 0.88], [yCrownMid, rOuterRing * 0.96], [yCrownMid, rInnerRing]]) {
     const rPts = [];
     for (let i = 0; i < 32; i++) {
@@ -280,42 +270,39 @@ export function buildGlobe1960s(ctx) {
     const ca = Math.cos(a);
     const sa = Math.sin(a);
 
-    // Radial support struts from central mast
     addCylinderBetween(gSpire1960s, new THREE.Vector3(0, yCrownBot + 0.18, 0), new THREE.Vector3(rOuterRing * ca, yCrownBot + 0.18, rOuterRing * sa), 0.024, 0.020, mats.steelDark, 6);
     addCylinderBetween(gSpire1960s, new THREE.Vector3(0, yCrownMid, 0), new THREE.Vector3(rOuterRing * ca, yCrownMid, rOuterRing * sa), 0.022, 0.018, mats.steelDark, 6);
 
-    // Outer tall vertical prong (silhouette visible in 1962 daylight photo)
     const pOutBot = new THREE.Vector3(rOuterRing * ca, yCrownBot, rOuterRing * sa);
-    const pOutTop = new THREE.Vector3(rOuterRing * ca, yCrownTop - (i % 2 === 0 ? 0.0 : 0.16), rOuterRing * sa);
+    const pOutTop = new THREE.Vector3(rOuterRing * ca, yCrownTop - (i % 2 === 0 ? 0.0 : 0.14), rOuterRing * sa);
     addCylinderBetween(gSpire1960s, pOutBot, pOutTop, 0.036, 0.032, mats.crownFrameWhite1960s, 8);
 
-    // Inner vertical prong
     const pInBot = new THREE.Vector3(rInnerRing * ca, yCrownBot + 0.12, rInnerRing * sa);
     const pInTop = new THREE.Vector3(rInnerRing * ca, yCrownTop + 0.18, rInnerRing * sa);
     addCylinderBetween(gSpire1960s, pInBot, pInTop, 0.028, 0.024, mats.crownFrameWhite1960s, 6);
 
-    // Neon tube wrapping each crown prong + glowing finial tip
-    const np = (i % 2 === 0) ? crownWarm : crownWhite;
+    // Alternating crimson-red and bright-white crown neon prongs + beacon tips (1966 8mm footage)
+    const np = (i % 2 === 0) ? crownRed : crownWhite;
     addNeonTube(gNeon1960s, [
       new THREE.Vector3((rOuterRing + 0.05) * ca, yCrownBot + 0.04, (rOuterRing + 0.05) * sa),
       new THREE.Vector3((rOuterRing + 0.05) * ca, pOutTop.y + 0.02, (rOuterRing + 0.05) * sa),
     ], 0.018, np, false, 1.0, 2.2);
 
-    const tipBulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), np.core);
-    tipBulb.position.copy(pOutTop).add(new THREE.Vector3(0, 0.05, 0));
-    const tipHalo = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), np.glow);
+    const tipBulb = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), np.core);
+    tipBulb.position.copy(pOutTop).add(new THREE.Vector3(0, 0.06, 0));
+    const tipHalo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), np.glow);
     tipHalo.position.copy(tipBulb.position);
     tipHalo.userData.isGlow = true;
     gNeon1960s.add(tipBulb, tipHalo);
   }
 
-  // Crown base neon ring
+  // Crown base white neon ring
   const cRingPts = [];
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI * 2) / 32;
     cRingPts.push(new THREE.Vector3((rOuterRing + 0.04) * Math.cos(a), yCrownBot + 0.18, (rOuterRing + 0.04) * Math.sin(a)));
   }
-  addNeonTube(gNeon1960s, cRingPts, 0.018, crownWarm, true, 1.0, 2.1);
+  addNeonTube(gNeon1960s, cRingPts, 0.018, crownWhite, true, 1.0, 2.1);
 
-  return { crownWarm, crownWhite };
+  return { crownRed, crownWhite };
 }

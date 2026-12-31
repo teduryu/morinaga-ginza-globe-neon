@@ -1,8 +1,16 @@
 import { NEON_PALETTE } from '../constants.js';
 
 /**
- * Mechanical cam-drum flasher & wave/sweep neon circuit animation controller
- * supporting both the 1953 Original (36x17 grid) and 1960s-1983 Remodeled (24 stripes + white band).
+ * Authentic Showa-era mechanical cam-drum & relay neon flasher controller
+ * grounded in archival footage:
+ * - 1953 Original: brisk meridian & latitude lattice chase (NEONミュージアム #1 / TBS archival clip)
+ * - 1960s-1983 Remodeled: 12-second 4-phase sequence observed in 1963 IMPC, 1964 British Pathé,
+ *   1966 8mm Ginza color film, and 1968 TBS Sparkle footage:
+ *     Phase 1 (0.0-3.5s): 12 mint-white stripes + white equatorial band & rose-red rim + red letters/Angel ON
+ *     Phase 2 (3.5-7.0s): Equatorial band & red rim OFF; red letters & white Angel Mark pop against dark band
+ *     Phase 3 (7.0-9.5s): Alternate 12 stripes switch to warm golden-amber; equatorial band & rim back ON
+ *     Phase 4 (9.5-12.0s): All 24 vertical stripes lit together + full equatorial band & letters ON
+ *     Top Crown (continuous): alternating crimson-red & cool-white beacon tips twinkling (~0.45s beat)
  */
 export function createFlasherController(ctx) {
   const {
@@ -12,37 +20,48 @@ export function createFlasherController(ctx) {
     letterFaceMat,
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
-    bandGroundWhite, letterRed1960s, angelRed1960s,
-    crownWarm, crownWhite,
+    bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s,
+    crownRed, crownWhite,
     stripeWhiteMat1960s, stripeTealMat1960s,
-    bandDrumWhiteMat1960s, letterFaceRedMat1960s, angelPlateWhiteMat1960s,
+    bandDrumWhiteMat1960s, letterFaceRedMat1960s, angelFaceMat1960s,
     // Shared bounce lights & getters
     neonCoolBounce, neonWarmBounce,
-    getEra = () => '1953',
+    getEra = () => '1960s',
     getPaletteMode = () => 'photo',
   } = ctx;
 
-  let flashMode = 'all';
+  let flashMode = 'cam';
 
-  function update(dt, t, envMode) {
+  const warmGoldEmissive = new THREE.Color(0x6e4a10);
+  const emeraldTealEmissive = new THREE.Color(0x0b3a2e);
+
+  function update(dt, t, envMode, instantSnap = false) {
     const era = getEra();
     const paletteMode = getPaletteMode();
     const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     const glowBase = envMode === 'day' ? 0.04 : (envMode === 'dusk' ? 0.16 : 0.26);
 
-    // Mechanical cam-drum flasher clock (~5.5 contact steps/sec, 32-step drum cycle)
+    // Mechanical cam-drum flasher clock (~5.5 contact steps/sec, 32-step drum cycle) for 1953
     const camStep = Math.floor(t * 5.5);
     const camPhase = camStep % 32;
-    const phosphorLerp = Math.min(1.0, dt * 18.0); // ~55ms realistic gas/phosphor afterglow
+    const phosphorLerp = instantSnap ? 1.0 : Math.min(1.0, dt * 16.0); // ~60ms realistic gas/phosphor afterglow
 
     function setPair(pair, targetFactor, emissiveBoost = 1.0) {
       if (!pair) return;
       const tgt = flashMode === 'off' ? 0.0 : targetFactor;
-      if (pair._level === undefined) pair._level = tgt;
-      pair._level += (tgt - pair._level) * (flashMode === 'cam' ? phosphorLerp : 0.35);
-      const shimmer = 1.0 + 0.018 * Math.sin(t * 28.0 + (pair.phaseSeed || 0));
+      if (pair._level === undefined || instantSnap) {
+        pair._level = tgt;
+      } else {
+        pair._level += (tgt - pair._level) * (flashMode === 'cam' ? phosphorLerp : 0.35);
+      }
+      const shimmer = 1.0 + 0.015 * Math.sin(t * 28.0 + (pair.phaseSeed || 0));
       const f = pair._level * (pair.microVar || 1.0) * shimmer;
-      const isRedTube = (pair.baseHex === NEON_PALETTE.deepRed || pair.baseHex === NEON_PALETTE.red || pair.baseHex === NEON_PALETTE.crimson);
+      const isRedTube = (
+        pair.baseHex === NEON_PALETTE.deepRed ||
+        pair.baseHex === NEON_PALETTE.red ||
+        pair.baseHex === NEON_PALETTE.crimson ||
+        pair.baseHex === NEON_PALETTE.rosePink
+      );
       pair.core.emissiveIntensity = (isRedTube ? 2.05 : 2.35) * emissiveBoost * f * dayScale;
       pair.glow.opacity = glowBase * (isRedTube ? 1.55 : 1.0) * f;
       if (pair.unlitColor && pair.litColor) {
@@ -104,8 +123,11 @@ export function createFlasherController(ctx) {
       setPair(letterYellow, activeFactor);
       if (letterFaceMat) {
         const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82));
-        if (letterFaceMat._glowLevel === undefined) letterFaceMat._glowLevel = targetFaceGlow;
-        letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * 0.25;
+        if (letterFaceMat._glowLevel === undefined || instantSnap) {
+          letterFaceMat._glowLevel = targetFaceGlow;
+        } else {
+          letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * 0.25;
+        }
         letterFaceMat.emissiveIntensity = letterFaceMat._glowLevel;
       }
       setPair(spireWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 0) ? 1.0 : 0.45) : (0.75 + 0.25 * Math.sin(t * 3.5))));
@@ -116,75 +138,104 @@ export function createFlasherController(ctx) {
       neonCoolBounce.intensity = (0.28 + 0.42 * merAvg) * bounceScale * activeFactor;
       neonWarmBounce.intensity = (0.25 + 0.35 * latAvg) * bounceScale * activeFactor;
     } else {
-      // 1960s-1983 Remodeled Version flasher logic
-      let brightSum = 0;
+      // =====================================================================
+      // 1960s-1983 Remodeled Version — Authentic Archival Flashing Sequence
+      // =====================================================================
       const isDualColor = (paletteMode === 'seven');
+      const cycleT = ((t % 12.0) + 12.0) % 12.0;
+
+      let brightTarget = 1.0;
+      let darkTarget = isDualColor ? 0.88 : 0.0;
+      let bandGroundTarget = 1.0;
+      let bandRimTarget = 1.0;
+      let letterTarget = 1.0;
+
+      if (flashMode === 'cam') {
+        if (cycleT < 3.5) {
+          // Phase 1 (0.0-3.5s): Classic 12 mint-white stripes + white band & rose-red rim ON
+          // (Matches 1966 8mm footage 00:13.5-00:17.5 & 1971 Wikimedia Ginza night photo)
+          brightTarget = 1.0;
+          darkTarget = 0.0;
+          bandGroundTarget = 1.0;
+          bandRimTarget = 1.0;
+          letterTarget = 1.0;
+        } else if (cycleT < 7.0) {
+          // Phase 2 (3.5-7.0s): Equatorial band & rose-red rim OFF; red letters & Angel Mark pop!
+          // (Matches 1966 8mm footage 00:18.0-00:22.0 exact blackout of equatorial band)
+          brightTarget = 1.0;
+          darkTarget = 0.0;
+          bandGroundTarget = 0.0;
+          bandRimTarget = 0.0;
+          letterTarget = 1.06;
+        } else if (cycleT < 9.5) {
+          // Phase 3 (7.0-9.5s): Alternate 12 stripes switch to warm golden-amber; band & rim back ON
+          // (Matches 1964 British Pathé color footage 02:02.3-02:04.0 color shift)
+          brightTarget = 0.06;
+          darkTarget = 1.0;
+          bandGroundTarget = 1.0;
+          bandRimTarget = 1.0;
+          letterTarget = 1.0;
+        } else {
+          // Phase 4 (9.5-12.0s): Full 24-stripe all-lit finale + full equatorial band
+          // (Matches 1963 IMPC footage 00:13.5-00:15.5)
+          brightTarget = 1.0;
+          darkTarget = 0.92;
+          bandGroundTarget = 1.0;
+          bandRimTarget = 1.0;
+          letterTarget = 1.0;
+        }
+      } else if (flashMode === 'off') {
+        brightTarget = 0.0;
+        darkTarget = 0.0;
+        bandGroundTarget = 0.0;
+        bandRimTarget = 0.0;
+        letterTarget = 0.0;
+      }
 
       stripeBrightGroups.forEach((item) => {
-        let f = 1.0;
-        if (flashMode === 'cam') {
-          if (camPhase >= 26) {
-            f = (camStep % 2 === 0) ? 1.0 : 0.22;
-          } else {
-            // Rotating meridian stripe wave around the 24 vertical ribs
-            const ch = item.sIdx % 6;
-            const activeCh = camStep % 6;
-            const prevCh = (camStep + 5) % 6;
-            const prev2Ch = (camStep + 4) % 6;
-            f = (ch === activeCh) ? 1.0 : (ch === prevCh ? 0.72 : (ch === prev2Ch ? 0.35 : 0.14));
-          }
-        }
-        brightSum += f;
-        setPair(item.pair, f, 0.92);
+        setPair(item.pair, brightTarget, 0.94);
       });
 
       stripeDarkGroups.forEach((item) => {
-        if (item.group) item.group.visible = isDualColor;
-        let f = 0.0;
-        if (isDualColor) {
-          if (flashMode === 'all') {
-            f = 0.85;
-          } else if (flashMode === 'cam') {
-            const ch = (item.sIdx + 3) % 6;
-            const activeCh = camStep % 6;
-            f = (ch === activeCh || camPhase >= 26) ? 0.92 : 0.08;
-          }
-        }
-        setPair(item.pair, f, 0.85);
+        if (item.group) item.group.visible = (isDualColor || flashMode === 'cam');
+        setPair(item.pair, darkTarget, 0.92);
       });
 
-      // Equatorial white neon ground stays steadily luminous; red letters pop vividly on top
-      setPair(bandGroundWhite, activeFactor, 0.96);
-      setPair(letterRed1960s, activeFactor, 1.15);
-      setPair(angelRed1960s, activeFactor, 1.10);
+      // Equatorial white neon ground + rose-crimson upper/lower rim + red letters + Angel Mark
+      setPair(bandGroundWhite, bandGroundTarget, 0.96);
+      setPair(bandRimRed1960s, bandRimTarget, 1.12);
+      setPair(letterRed1960s, letterTarget, 1.15);
+      setPair(angelRed1960s, letterTarget, 1.08);
 
-      // Crown neon tips shimmer softly or alternate in cam mode
-      setPair(crownWarm, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 0) ? 1.0 : 0.30) : (0.82 + 0.18 * Math.sin(t * 3.0))));
-      setPair(crownWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 1) ? 1.0 : 0.30) : (0.82 + 0.18 * Math.cos(t * 3.0))));
+      // Top crown: alternating crimson-red & cool-white beacon tips twinkling (~0.45s relay beat)
+      const crownBeat = Math.floor(t * 2.2) % 2;
+      setPair(crownRed, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 0 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.sin(t * 3.0))));
+      setPair(crownWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 1 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.cos(t * 3.0))));
 
       // Surface bounce / backing reflector glow (off in bright daylight so painted colors read purely)
       const isNightLike = envMode !== 'day';
       const envGlow = envMode === 'night' ? 1.0 : (envMode === 'dusk' ? 0.72 : 0.0);
-      const avgBright = stripeBrightGroups.length ? (brightSum / stripeBrightGroups.length) : 1.0;
 
       if (stripeWhiteMat1960s) {
-        stripeWhiteMat1960s.emissiveIntensity = isNightLike ? (0.42 * avgBright * activeFactor * envGlow) : 0.0;
+        stripeWhiteMat1960s.emissiveIntensity = isNightLike ? (0.44 * brightTarget * activeFactor * envGlow) : 0.0;
       }
       if (stripeTealMat1960s) {
-        stripeTealMat1960s.emissiveIntensity = isNightLike ? ((isDualColor ? 0.32 : 0.05) * activeFactor * envGlow) : 0.0;
+        stripeTealMat1960s.emissive.copy(isDualColor ? emeraldTealEmissive : warmGoldEmissive);
+        stripeTealMat1960s.emissiveIntensity = isNightLike ? ((0.04 + 0.42 * darkTarget) * activeFactor * envGlow) : 0.0;
       }
       if (bandDrumWhiteMat1960s) {
-        bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? (0.82 * activeFactor * envGlow) : 0.0;
+        bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? (0.80 * bandGroundTarget * activeFactor * envGlow) : 0.0;
       }
       if (letterFaceRedMat1960s) {
-        letterFaceRedMat1960s.emissiveIntensity = isNightLike ? (0.95 * activeFactor * envGlow) : 0.08;
+        letterFaceRedMat1960s.emissiveIntensity = isNightLike ? (0.95 * letterTarget * activeFactor * envGlow) : 0.08;
       }
-      if (angelPlateWhiteMat1960s) {
-        angelPlateWhiteMat1960s.emissiveIntensity = isNightLike ? (0.85 * activeFactor * envGlow) : 0.0;
+      if (angelFaceMat1960s) {
+        // Keep the white Angel Mark plaque illuminated even in Phase 2 (matches 1966 8mm 00:18-00:22)
+        angelFaceMat1960s.emissiveIntensity = isNightLike ? (0.82 * activeFactor * envGlow) : 0.0;
       }
 
-      neonCoolBounce.intensity = (0.35 + 0.45 * avgBright) * bounceScale * activeFactor;
-      neonWarmBounce.intensity = 0.32 * bounceScale * activeFactor;
+      neonCoolBounce.intensity = (0.30 + 0.48 * brightTarget) * bounceScale * activeFactor;
+      neonWarmBounce.intensity = (0.25 + 0.55 * darkTarget + 0.15 * bandRimTarget) * bounceScale * activeFactor;
     }
   }
 
