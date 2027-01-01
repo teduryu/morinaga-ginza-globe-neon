@@ -7,10 +7,13 @@ import { NEON_PALETTE } from '../constants.js';
 export function createMaterials() {
   const mats = {
     steelDark: new THREE.MeshStandardMaterial({ color: 0x323740, metalness: 0.20, roughness: 0.84, envMapIntensity: 0.14 }),
+    // ADR-004: 1953年は明るい塗装（建築写真文庫75）。色は applyEra で時代ごとに切り替える
+    trussSteel: new THREE.MeshStandardMaterial({ color: 0x323740, metalness: 0.14, roughness: 0.84, envMapIntensity: 0.14 }),
     steelPainted: new THREE.MeshStandardMaterial({ color: 0x6f7782, metalness: 0.14, roughness: 0.84, envMapIntensity: 0.14 }),
     letterBox: new THREE.MeshStandardMaterial({ color: 0x9ea2a6, metalness: 0.14, roughness: 0.78, envMapIntensity: 0.15, side: THREE.DoubleSide }),
-    letterFace: new THREE.MeshStandardMaterial({ color: 0x4a0806, metalness: 0.08, roughness: 0.62, envMapIntensity: 0.10, emissive: 0x8a0904, emissiveIntensity: 0.80, side: THREE.DoubleSide }),
-    sphereShell: new THREE.MeshStandardMaterial({ color: 0x464e57, metalness: 0.18, roughness: 0.86, envMapIntensity: 0.10 }),
+    letterFace: new THREE.MeshStandardMaterial({ color: 0x8e1a14, metalness: 0.04, roughness: 0.62, envMapIntensity: 0.10, emissive: 0xff0e06, emissiveIntensity: 0.0, side: THREE.DoubleSide }),
+    letterEdge: new THREE.MeshStandardMaterial({ color: 0xe4dfd2, metalness: 0.06, roughness: 0.55, envMapIntensity: 0.20 }),
+    sphereShell: new THREE.MeshStandardMaterial({ color: 0xa9adad, metalness: 0.30, roughness: 0.62, envMapIntensity: 0.40 }),
     concretePier: new THREE.MeshStandardMaterial({ color: 0x686a6d, metalness: 0.00, roughness: 0.98, envMapIntensity: 0.05 }),
     transformer: new THREE.MeshStandardMaterial({ color: 0x45535c, metalness: 0.65, roughness: 0.54 }),
     bolt: new THREE.MeshStandardMaterial({ color: 0xc8cfd6, metalness: 0.88, roughness: 0.28 }),
@@ -150,9 +153,17 @@ export function createMaterials() {
   mats.stripeTeal1960s.emissiveMap = weatherTex.rungStripeTex;
   mats.bandDrumWhite1960s.emissiveMap = weatherTex.bandRowStripeTex;
 
+  // 文字ごとに点灯できるよう、文字の面の材質を1文字ずつ複製する（1953年版「文字書」）
+  const letterFaceClones = [];
+  function makeLetterFaceMaterial() {
+    const m = mats.letterFace.clone();
+    letterFaceClones.push(m);
+    return m;
+  }
+
   function applyWeathering(enabled) {
     const steelTargets = [
-      mats.steelDark, mats.steelPainted, mats.sphereShell,
+      mats.steelDark, mats.trussSteel, mats.steelPainted, mats.sphereShell,
       mats.transformer, mats.cabinet, mats.grating,
       mats.stripeWhite1960s, mats.stripeTeal1960s, mats.bandFlangeDark1960s,
     ];
@@ -165,7 +176,7 @@ export function createMaterials() {
     mats.concretePier.map = enabled ? weatherTex.steelPatina : null;
     mats.concretePier.roughnessMap = null;
     mats.concretePier.needsUpdate = true;
-    [mats.letterBox, mats.letterFace, mats.bandDrumWhite1960s, mats.letterBoxRed1960s, mats.letterFaceRed1960s].forEach((m) => {
+    [mats.letterBox, mats.letterFace, ...letterFaceClones, mats.bandDrumWhite1960s, mats.letterBoxRed1960s, mats.letterFaceRed1960s].forEach((m) => {
       m.map = enabled ? weatherTex.letterRain : null;
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
       m.needsUpdate = true;
@@ -208,7 +219,8 @@ export function createMaterials() {
     };
   }
 
-  function makeNeonMaterial(photoHex, sevenHex = photoHex) {
+  // unlitScale: 消えたガラス管の明るさ。1953年の昼の写真では管が暗く見えるため、格子と文字では下げる
+  function makeNeonMaterial(photoHex, sevenHex = photoHex, unlitScale = 1.0) {
     const spec = getUnlitGlassSpec(photoHex);
     const uNeonLit = { value: 1.0 };
     const uIsClear = { value: spec.clear ? 1.0 : 0.0 };
@@ -242,7 +254,8 @@ export function createMaterials() {
       sevenHex,
       baseHex: photoHex,
       litColor: new THREE.Color(photoHex),
-      unlitColor: new THREE.Color(spec.unlit),
+      unlitColor: new THREE.Color(spec.unlit).multiplyScalar(unlitScale),
+      unlitScale,
       isClear: spec.clear,
       uNeonLit,
       uIsClear,
@@ -261,7 +274,7 @@ export function createMaterials() {
       const spec = getUnlitGlassSpec(hex);
       pair.baseHex = hex;
       pair.litColor.setHex(hex);
-      pair.unlitColor.setHex(spec.unlit);
+      pair.unlitColor.setHex(spec.unlit).multiplyScalar(pair.unlitScale);
       pair.isClear = spec.clear;
       if (pair.uIsClear) pair.uIsClear.value = spec.clear ? 1.0 : 0.0;
       pair.core.emissive.setHex(hex);
@@ -282,6 +295,7 @@ export function createMaterials() {
     applyWeathering,
     getUnlitGlassSpec,
     makeNeonMaterial,
+    makeLetterFaceMaterial,
     applyPaletteMode,
     getPaletteMode: () => paletteMode,
   };

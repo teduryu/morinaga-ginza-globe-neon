@@ -3,9 +3,9 @@
 High-precision procedural glTF 2.0 (.glb) generator for the Ginza Morinaga Globe Neon
 (銀座・森永地球儀ネオン 1953年初代 / 1960年代〜1983年改修版 ＋ 銀座不二越ビル).
 
-Synced with Web viewer (`src/constants.js`, ADR-001..ADR-003):
+Synced with Web viewer (`src/constants.js`, ADR-001..ADR-004):
 - Sphere diameter: 40 shaku = 12.12 m (SPHERE_R = 6.06 m), center at y = 9.75 m
-- 1953 Original: 24x11 grid, 16 tilted stars, BAND_R = 7.58 m, LETTER_H = 2.42 m (8 shaku),
+- 1953 Original: 36x17 grid (10 deg pitch), 16 double-outlined stars, BAND_R = 8.05 m, LETTER_H = 2.95 m (ADR-004),
   front "森永ミルクキャラメル" / back "森永チョコレート", 1953 8F dark Fujikoshi Building
 - 1960s Remodeled: 24 pleated 2-tone vertical stripes, BAND_R = 6.92 m white 11-row neon drum
   with rose-pink rims, red channel letters (1.86 m) + 2x 6th-gen Angel Mark UV-textured plaques,
@@ -33,10 +33,10 @@ GLYPH_JSON_PATH = REPO_ROOT / "data" / "glyph_paths.json"
 # --- ADR-001 / Web-synced geometry constants (1:1 meters) ---
 SPHERE_R = 6.06       # 直径40尺 = 12.12 m (ADR-001)
 SPHERE_CY = 9.75      # 球体中心高
-BAND_R = 7.58         # 1953年初代 赤道回転環半径
-LETTER_H = 2.42       # 1953年初代 赤道文字高さ 8尺 = 2.42 m
-N_MERIDIANS = 24      # 経線24本（15°ピッチ）
-LAT_DEGS = [-75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75]
+BAND_R = 8.05         # 1953年初代 文字の前面の半径（ADR-004、写真から測定）
+LETTER_H = 2.95       # 1953年初代 赤道文字の基準高さ（ADR-004、写真から測定）
+N_MERIDIANS = 36      # 経線36本（10°ピッチ）
+LAT_DEGS = list(range(-80, 81, 10))
 EQ_RING_DEGS = [-11.5, 11.5]
 
 # --- 1960s-1983 Remodeled Version constants ---
@@ -635,6 +635,45 @@ def add_curved_channel_letter(b_box, b_face, b_neon, b_ceramic, b_metal, b_boot,
     return stats
 
 
+def add_billowed_shell(b_shell, radius, n_lon=36, n_lat=18, sub=4):
+    """升目ごとにふくらんだ軽金属板の球面。形は見た目に合わせたもので、実測ではない。"""
+    rng = np.random.default_rng(19530411)
+    amp = -0.02 + rng.random((n_lat, n_lon)) * 0.085
+    w, h = n_lon * sub, n_lat * sub
+    verts = []
+    for j in range(h + 1):
+        lat = -math.pi / 2 + math.pi * j / h
+        cj = min(n_lat - 1, j // sub)
+        fy = j / sub - cj
+        for i in range(w + 1):
+            ii = i % w
+            lon = ii * 2 * math.pi / w
+            pillow = math.sin(math.pi * (ii % sub) / sub) * math.sin(math.pi * fy)
+            rr = radius + math.cos(lat) * pillow * amp[cj, ii // sub]
+            verts.append([rr * math.cos(lat) * math.cos(lon), SPHERE_CY + rr * math.sin(lat), rr * math.cos(lat) * math.sin(lon)])
+    tris = []
+    for j in range(h):
+        for i in range(w):
+            a, b = j * (w + 1) + i, j * (w + 1) + i + 1
+            c, d = a + w + 1, b + w + 1
+            if j > 0:
+                tris.append((a, c, b))
+            if j < h - 1:
+                tris.append((b, c, d))
+    v = np.array(verts)
+    t = np.array(tris)
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    nrm = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(nrm, t[:, k], fn)
+    seam = np.arange(h + 1) * (w + 1)
+    nrm[seam] = nrm[seam + w] = nrm[seam] + nrm[seam + w]
+    nrm[:w + 1] = [0.0, -1.0, 0.0]
+    nrm[-(w + 1):] = [0.0, 1.0, 0.0]
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+    b_shell.add_mesh(v, nrm, t)
+
+
 def make_star_2d(r_outer, r_inner=None):
     if r_inner is None:
         r_inner = r_outer * 0.382
@@ -658,7 +697,9 @@ def build_scene(era="1953"):
         "steel_painted":    {"baseColor": [0.62, 0.65, 0.68, 1.0], "metallic": 0.18, "roughness": 0.76, "emissive": [0.0, 0.0, 0.0]},
         "letter_box":       {"baseColor": [0.62, 0.64, 0.65, 1.0], "metallic": 0.14, "roughness": 0.78, "emissive": [0.0, 0.0, 0.0]},
         "letter_face":      {"baseColor": [0.18, 0.03, 0.03, 1.0], "metallic": 0.10, "roughness": 0.68, "emissive": [0.22, 0.02, 0.01]},
-        "sphere_shell":     {"baseColor": [0.28, 0.31, 0.35, 1.0], "metallic": 0.18, "roughness": 0.86, "emissive": [0.0, 0.0, 0.0]},
+        "letter_face_1953": {"baseColor": [0.52, 0.09, 0.07, 1.0], "metallic": 0.04, "roughness": 0.62, "emissive": [1.0, 0.06, 0.03]},
+        "steel_truss_light": {"baseColor": [0.66, 0.68, 0.64, 1.0], "metallic": 0.14, "roughness": 0.84, "emissive": [0.0, 0.0, 0.0]},
+        "sphere_shell":     {"baseColor": [0.62, 0.64, 0.64, 1.0], "metallic": 0.30, "roughness": 0.62, "emissive": [0.0, 0.0, 0.0]},
         "shell_cream_60s":  {"baseColor": [0.88, 0.86, 0.80, 1.0], "metallic": 0.10, "roughness": 0.62, "emissive": [0.0, 0.0, 0.0]},
         "shell_teal_60s":   {"baseColor": [0.10, 0.30, 0.28, 1.0], "metallic": 0.12, "roughness": 0.64, "emissive": [0.0, 0.0, 0.0]},
         "band_drum_white":  {"baseColor": [0.96, 0.96, 0.94, 1.0], "metallic": 0.05, "roughness": 0.38, "emissive": [0.42, 0.42, 0.40]},
@@ -730,7 +771,8 @@ def build_scene(era="1953"):
     # =========================================================================
     # 1. PARAMETRIC 6-LEGGED SUPPORT TRUSS PEDESTAL (ADR-001 aligned)
     # =========================================================================
-    truss_steel = get_b("SupportTrussPedestal", "steel_dark")
+    # ADR-004: 1953年の架台は明るい塗装
+    truss_steel = get_b("SupportTrussPedestal", "steel_dark" if is_1960s else "steel_truss_light")
     truss_conc = get_b("SupportTrussPedestal", "concrete_pier")
     truss_rivet = get_b("SupportTrussPedestal", "bolt_galv")
 
@@ -738,8 +780,8 @@ def build_scene(era="1953"):
     y_cradle = SPHERE_CY - SPHERE_R * math.sin(math.radians(50))
     r_cradle = SPHERE_R * math.cos(math.radians(50))
     # T5-12: Exact Web truss.js tier elevations & radii
-    y_tiers = [0.95, 2.75, 4.65]
-    r_tiers = [5.35, 4.43, 3.51]
+    y_tiers = [1.45, 2.85, 4.65]
+    r_tiers = [5.15, 4.42, 3.51]
 
     tier_pts = []
     for y, r in zip(y_tiers, r_tiers):
@@ -749,11 +791,11 @@ def build_scene(era="1953"):
         p_bot, p_mid, p_top = tier_pts[0][i], tier_pts[1][i], tier_pts[2][i]
         ang = i * 2 * math.pi / n_legs
         rot_y = np.array([[math.cos(ang), 0, -math.sin(ang)], [0, 1, 0], [math.sin(ang), 0, math.cos(ang)]])
-        truss_conc.add_box([p_bot[0], 0.08, p_bot[2]], [1.26, 0.16, 1.26], rot=rot_y)
-        truss_conc.add_cylinder_between([p_bot[0], 0.16, p_bot[2]], [p_bot[0], 0.92, p_bot[2]], 0.56, 0.34, segs=4, cap=True)
-        truss_steel.add_box([p_bot[0], 0.94, p_bot[2]], [0.66, 0.05, 0.66], rot=rot_y)
+        truss_conc.add_box([p_bot[0], 0.10, p_bot[2]], [1.45, 0.20, 1.45], rot=rot_y)
+        truss_conc.add_cylinder_between([p_bot[0], 0.20, p_bot[2]], [p_bot[0], 1.42, p_bot[2]], 0.84, 0.44, segs=4, cap=True)
+        truss_steel.add_box([p_bot[0], y_tiers[0] - 0.01, p_bot[2]], [0.66, 0.05, 0.66], rot=rot_y)
         for dx, dz in ((-0.24, -0.24), (0.24, -0.24), (-0.24, 0.24), (0.24, 0.24)):
-            off = rot_y @ np.array([dx, 0.97, dz])
+            off = rot_y @ np.array([dx, y_tiers[0] + 0.02, dz])
             add_hex_bolt(hw_bolt, [p_bot[0] + off[0], off[1], p_bot[2] + off[2]], [0, 1, 0], radius=0.025, height=0.036)
             counts["bolts"] += 1
 
@@ -857,41 +899,26 @@ def build_scene(era="1953"):
             if inner_rail:
                 m_light.add_cylinder_between([r_in * ca, y_deck, r_in * sa], [r_in * ca, y_deck + 1.05, r_in * sa], 0.018, 0.018, segs=5)
 
-    y_deck_low = y_tiers[1]
+    y_deck_low = 2.75
     y_deck_eq = SPHERE_CY - 1.25
     y_deck_top = SPHERE_CY + SPHERE_R - 0.60
-    add_annular_catwalk(y_deck_low, 2.25, 3.55, 36, 16, inner_rail=False)
+    if is_1960s:
+        add_annular_catwalk(y_deck_low, 2.25, 3.55, 36, 16, inner_rail=False)
     add_annular_catwalk(y_deck_eq, 3.95, 4.95, 40, 20, inner_rail=True)
-    add_annular_catwalk(y_deck_top, 0.45, 1.45, 18, 10, inner_rail=False)
+    if is_1960s:
+        add_annular_catwalk(y_deck_top, 0.45, 1.45, 18, 10, inner_rail=False)
 
-    # Exterior Spherical Rolling Inspection Ladder (1953-only per M-05!)
-    if not is_1960s:
-        roll_lon = math.radians(-24)
-        r_tan = np.array([-math.sin(roll_lon), 0.0, math.cos(roll_lon)])
-        r_rad = np.array([math.cos(roll_lon), 0.0, math.sin(roll_lon)])
-        roll_r = SPHERE_R + 0.26
-        rail_l, rail_r, guard_l, guard_r = [], [], [], []
-        for lat in range(-58, 69, 3):
-            phi = math.radians(lat)
-            cp, sp = math.cos(phi), math.sin(phi)
-            base = np.array([roll_r * cp * r_rad[0], SPHERE_CY + roll_r * sp, roll_r * cp * r_rad[2]])
-            out_n = np.array([cp * r_rad[0], sp, cp * r_rad[2]])
-            rail_l.append(base - r_tan * 0.21)
-            rail_r.append(base + r_tan * 0.21)
-            guard_l.append(base - r_tan * 0.21 + out_n * 0.28)
-            guard_r.append(base + r_tan * 0.21 + out_n * 0.28)
-            m_light.add_cylinder_between(base - r_tan * 0.21, base + r_tan * 0.21, 0.013, 0.013, segs=5)
-        m_light.add_tube_polyline(rail_l, 0.022, segs=5)
-        m_light.add_tube_polyline(rail_r, 0.022, segs=5)
-        m_brass.add_tube_polyline(guard_l, 0.016, segs=5)
-        m_brass.add_tube_polyline(guard_r, 0.016, segs=5)
-
+    # ADR-004: 球の外側の移動はしご、屋上の足場、点滅器室は1953年の写真に写っていないため、1953年版には置かない
     # Rooftop Flasher Shack (点滅器室, T5-12 synced to Web T3-05 (-5.45, 0, -5.25)) + Copper Lightning Conductor
-    sh_ang = math.pi * 0.22
-    rot_sh = np.array([[math.cos(sh_ang), 0, -math.sin(sh_ang)], [0, 1, 0], [math.sin(sh_ang), 0, math.cos(sh_ang)]])
-    m_tx.add_box([-5.45, 1.125, -5.25], [2.35, 2.25, 1.95], rot=rot_sh)
-    m_steel.add_box([-5.45, 2.30, -5.25], [2.75, 0.12, 2.40], rot=rot_sh)
-    m_copper.add_cylinder_between([0.22, 0.0, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0], 0.014, 0.014, segs=6)
+    if is_1960s:
+        sh_ang = math.pi * 0.22
+        rot_sh = np.array([[math.cos(sh_ang), 0, -math.sin(sh_ang)], [0, 1, 0], [math.sin(sh_ang), 0, math.cos(sh_ang)]])
+        m_tx.add_box([-5.45, 1.125, -5.25], [2.35, 2.25, 1.95], rot=rot_sh)
+        m_steel.add_box([-5.45, 2.30, -5.25], [2.75, 0.12, 2.40], rot=rot_sh)
+        m_copper.add_cylinder_between([0.22, 0.0, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0], 0.014, 0.014, segs=6)
+
+    else:
+        m_copper.add_cylinder_between([0.20, 8.66, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.1, 0.0], 0.014, 0.014, segs=6)
 
     # 250 Distributed 15kV Magnetic Potted Neon Transformers + GTO HV Cables (T5-11)
     m_gto = get_b("MaintenanceAndPower250Tx", "hv_wire")
@@ -911,12 +938,24 @@ def build_scene(era="1953"):
             m_gto.add_cylinder_between(p_elbow, p_cond, 0.0085, 0.0085, segs=5)
         counts["transformers"] += 1
 
-    for i in range(8):
-        a = i * 2 * math.pi / 8
-        tv = np.array([-math.sin(a), 0.0, math.cos(a)])
-        for ty in (y_deck_low - 0.10, y_deck_low + 0.36):
-            for s in (-0.39, -0.13, 0.13, 0.39):
-                add_tx_unit(np.array([2.25 * math.cos(a), ty, 2.25 * math.sin(a)]) + tv * s, a)
+    if is_1960s:
+        for i in range(8):
+            a = i * 2 * math.pi / 8
+            tv = np.array([-math.sin(a), 0.0, math.cos(a)])
+            for ty in (y_deck_low - 0.10, y_deck_low + 0.36):
+                for s in (-0.39, -0.13, 0.13, 0.39):
+                    add_tx_unit(np.array([2.25 * math.cos(a), ty, 2.25 * math.sin(a)]) + tv * s, a)
+    else:
+        # 1953年版では架台の中でなく球の中（緯度±18°）に置く。置き場所の記録はない（推測）
+        for sgn in (-1, 1):
+            lr = math.radians(sgn * 18)
+            rr = SPHERE_R * math.cos(lr) - 0.34
+            yr = SPHERE_CY + SPHERE_R * math.sin(lr)
+            for i in range(16):
+                a = i * 2 * math.pi / 16
+                tv = np.array([-math.sin(a), 0.0, math.cos(a)])
+                for s in (-0.17, 0.17):
+                    add_tx_unit(np.array([rr * math.cos(a), yr, rr * math.sin(a)]) + tv * s, a)
     for i in range(24):
         a = i * 2 * math.pi / 24
         tv = np.array([-math.sin(a), 0.0, math.cos(a)])
@@ -1040,13 +1079,13 @@ def build_scene(era="1953"):
     y_base = SPHERE_CY + SPHERE_R
 
     if not is_1960s:
-        # --- 1953 ORIGINAL: Sealed shell + 24x11 white neon grid + 16 stars + orb spire ---
+        # --- 1953 ORIGINAL: Billowed light-metal shell + 36x17 neon grid + 16 stars + lattice mast (ADR-004) ---
         sp_shell = get_b("SphereMainFrame", "sphere_shell")
-        sp_shell.add_sphere([0.0, SPHERE_CY, 0.0], SPHERE_R - 0.055, lat_s=28, lon_s=48)
+        add_billowed_shell(sp_shell, SPHERE_R - 0.10)
 
-        # Fixed gusset plates + rivets (24 meridians, correct R_g column unpacking!)
+        # Fixed gusset plates + rivets (correct R_g column unpacking!)
         sp_rivet = get_b("SphereMainFrame", "bolt_galv")
-        for lat_deg in (-45, -15, 15, 45):
+        for lat_deg in (-50, -20, 20, 50):
             for mi in range(N_MERIDIANS):
                 lon_deg = mi * (360.0 / N_MERIDIANS)
                 pint = sphere_pt(SPHERE_R - 0.01, lat_deg, lon_deg)
@@ -1060,7 +1099,7 @@ def build_scene(era="1953"):
                         sp_rivet.add_sphere(pint + u * du + v * dv + nrm * 0.014, 0.014, lat_s=4, lon_s=6)
                         counts["bolts"] += 1
 
-        # T5-12: Synced 1953 7-color grid (Web globe.js latPalette & merTriplets) + lat_lim=65 for odd meridians
+        # T5-12: Synced 1953 7-color grid (Web globe.js latPalette & merTriplets) + shorter odd meridians
         lat_mat_names = [
             "neon_deep_red", "neon_red", "neon_yellow", "neon_blue", "neon_white",
             "neon_green",
@@ -1072,77 +1111,94 @@ def build_scene(era="1953"):
         ]
         for m_idx in range(N_MERIDIANS):
             lon = m_idx * (360.0 / N_MERIDIANS)
-            lat_lim = 75.0 if (m_idx % 2 == 0) else 65.0
+            lat_lim = 80.0 if (m_idx % 2 == 0) else 70.0
             rib_pts = [sphere_pt(SPHERE_R, lat, lon) for lat in np.linspace(-lat_lim, lat_lim, 29)]
-            sp_steel.add_tube_polyline(rib_pts, 0.036, segs=5, closed=False)
+            sp_dark.add_tube_polyline(rib_pts, 0.050, segs=5, closed=False)
             seg_lats = np.linspace(-lat_lim, lat_lim, 25)
             triplet = mer_triplets[m_idx % len(mer_triplets)]
             for trk_i, dlon in enumerate((-0.34, 0.0, 0.34)):
                 b_m_neon = get_b("SphereMainFrame", triplet[trk_i])
-                tube_pts = [sphere_pt(SPHERE_R + 0.068, lat, lon + dlon) for lat in seg_lats]
-                b_m_neon.add_tube_polyline(tube_pts, 0.014, segs=5, closed=False)
+                tube_pts = [sphere_pt(SPHERE_R + 0.082, lat, lon + dlon) for lat in seg_lats]
+                b_m_neon.add_tube_polyline(tube_pts, 0.012, segs=5, closed=False)
                 for ii in range(len(tube_pts) - 1):
                     counts["neon_m"] += float(np.linalg.norm(tube_pts[ii + 1] - tube_pts[ii]))
             for k in range(2, len(seg_lats) - 2, 5):
                 p_rib = sphere_pt(SPHERE_R, seg_lats[k], lon)
                 n_out = p_rib - np.array([0.0, SPHERE_CY, 0.0])
-                add_porcelain_insulator(hw_ceramic, hw_brass, p_rib, n_out, height=0.068)
+                add_porcelain_insulator(hw_ceramic, hw_brass, p_rib, n_out, height=0.082)
                 counts["insulators"] += 1
 
         for l_idx, lat in enumerate(LAT_DEGS):
             ring_pts = [sphere_pt(SPHERE_R, lat, lon) for lon in np.linspace(0, 360, 48, endpoint=False)]
-            sp_steel.add_tube_polyline(ring_pts, 0.040, segs=6, closed=True)
-            b_l_neon = get_b("SphereMainFrame", lat_mat_names[l_idx])
+            sp_dark.add_tube_polyline(ring_pts, 0.052, segs=6, closed=True)
+            b_l_neon = get_b("SphereMainFrame", lat_mat_names[int(math.floor(l_idx * (len(lat_mat_names) - 1) / (len(LAT_DEGS) - 1) + 0.5))])
             for dlat in (-0.34, 0.0, 0.34):
-                tube_pts = [sphere_pt(SPHERE_R + 0.098, lat + dlat, lon) for lon in np.linspace(0, 360, 60, endpoint=False)]
-                b_l_neon.add_tube_polyline(tube_pts, 0.014, segs=5, closed=True)
+                tube_pts = [sphere_pt(SPHERE_R + 0.112, lat + dlat, lon) for lon in np.linspace(0, 360, 60, endpoint=False)]
+                b_l_neon.add_tube_polyline(tube_pts, 0.012, segs=5, closed=True)
                 for ii in range(len(tube_pts)):
                     counts["neon_m"] += float(np.linalg.norm(tube_pts[(ii + 1) % len(tube_pts)] - tube_pts[ii]))
 
         # 16 Tilted 5-pointed Stars
         star_frame = get_b("StarMotifs", "steel_dark")
         star_neon_y = get_b("StarMotifs", "neon_yellow")
-        star2d_lg = make_star_2d(0.46)
-        star2d_sm = make_star_2d(0.29)
+        star2d = make_star_2d(0.63)
         star_placements = [
-            (-34.0,  18.0,  16.0, True),  (-38.0,  29.0, -14.0, False),
-            (-33.0,  78.0, -18.0, True),  (-36.0, 138.0,  15.0, True),
-            (-34.0, 198.0,  20.0, True),  (-39.0, 209.0, -12.0, False),
-            (-35.0, 258.0, -16.0, True),  (-33.0, 318.0,  18.0, True),
-            ( 35.0,  48.0, -15.0, True),  ( 38.0,  59.0,  18.0, False),
-            ( 34.0, 108.0,  16.0, True),  ( 36.0, 168.0, -18.0, True),
-            ( 34.0, 228.0, -14.0, True),  ( 38.0, 239.0,  15.0, False),
-            ( 35.0, 288.0,  18.0, True),  ( 34.0, 348.0, -16.0, True),
+            (-23.0,  65.0,   0.0), (-36.0,  96.0, -16.0), (-27.0, 117.0,  14.0), (-33.0, 178.0,  15.0),
+            (-26.0, 205.0,  20.0), (-23.0, 245.0, -12.0), (-36.0, 276.0, -16.0), (-27.0, 297.0,  18.0),
+            ( 35.0,  48.0, -15.0), ( 24.0,  72.0,  18.0), ( 34.0, 108.0,  16.0), ( 36.0, 168.0, -18.0),
+            ( 34.0, 228.0, -14.0), ( 24.0, 256.0,  15.0), ( 35.0, 288.0,  18.0), ( 34.0, 348.0, -16.0),
         ]
-        for lat_s, lon_c, tilt_deg, is_lg in star_placements:
-            s2d = star2d_lg if is_lg else star2d_sm
+        for lat_s, lon_c, tilt_deg in star_placements:
             ct, st_sin = math.cos(math.radians(tilt_deg)), math.sin(math.radians(tilt_deg))
             p_c = sphere_pt(SPHERE_R + 0.03, lat_s, lon_c)
             n_c = (p_c - np.array([0.0, SPHERE_CY, 0.0]))
             n_c /= np.linalg.norm(n_c)
             R_s = basis_from_normal(n_c)
-            pts_n = [p_c + R_s @ np.array([x * ct - y * st_sin, x * st_sin + y * ct, 0.085]) for x, y in s2d]
-            star_neon_y.add_tube_polyline(pts_n, 0.015, segs=6, closed=True)
-            for ii in range(len(pts_n)):
-                counts["neon_m"] += float(np.linalg.norm(pts_n[(ii + 1) % len(pts_n)] - pts_n[ii]))
+            outlines = [[p_c + R_s @ np.array([(x * ct - y * st_sin) * sc, (x * st_sin + y * ct) * sc, 0.11]) for x, y in star2d]
+                        for sc in (1.0, 0.76)]
+            for pts_o in outlines:
+                star_neon_y.add_tube_polyline(pts_o, 0.015, segs=6, closed=True)
+                for ii in range(len(pts_o)):
+                    counts["neon_m"] += float(np.linalg.norm(pts_o[(ii + 1) % len(pts_o)] - pts_o[ii]))
+            pts_n = outlines[0]
             for k in range(0, 10, 2):
-                p_base = pts_n[k] - n_c * 0.085
+                p_base = pts_n[k] - n_c * 0.11
                 star_frame.add_cylinder_between(p_base, pts_n[k], 0.008, 0.008, segs=4)
 
-        # 1953 Top Mast & Radiant Beacon Orb
+        # 小さな丸い灯（夜の写真の光の点と、昼の近接写真の丸いレンズを同じ物とみた推測）
+        lamp_w = get_b("SphereMainFrame", "neon_white")
+        for lat_l, lon_l in ((-14, 65), (-36, 35), (-46, 93), (-18, 125), (-40, 128), (-20, 5),
+                             (-14, 245), (-36, 215), (-46, 273), (-18, 305), (-40, 308), (-20, 185),
+                             (22, 25), (44, 85), (18, 130), (42, 190), (18, 275), (42, 318)):
+            lamp_w.add_sphere(sphere_pt(SPHERE_R, lat_l, lon_l), 0.09, lat_s=6, lon_s=10)
+
+        # 1953 Top lattice mast, flat lamp & rod (ADR-004)
         sp_spire_d = get_b("TopSpireBeacon", "steel_dark")
         sp_spire_w = get_b("TopSpireBeacon", "neon_white")
-        sp_spire_r = get_b("TopSpireBeacon", "neon_red")
-        sp_spire_d.add_cylinder_between([0, y_base - 0.14, 0], [0, y_base + 1.85, 0], 0.24, 0.15, segs=14, cap=True)
-        y_orb = y_base + 2.28
-        sp_spire_w.add_sphere([0, y_orb, 0], 0.26, lat_s=12, lon_s=18)
-        for hi in range(6):
-            ang = hi * math.pi / 6.0
-            ring_pts = [np.array([0.46 * math.sin(t) * math.cos(ang), y_orb + 0.46 * math.cos(t), 0.46 * math.sin(t) * math.sin(ang)])
-                        for t in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
-            sp_spire_r.add_tube_polyline(ring_pts, 0.016, segs=6, closed=True)
-            counts["neon_m"] += 2.0 * math.pi * 0.46
-        sp_spire_d.add_cylinder_between([0, y_orb + 0.44, 0], [0, y_orb + 0.92, 0], 0.020, 0.005, segs=8, cap=True)
+        y_mast, y_lamp, y_rod = y_base + 2.16, y_base + 2.42, y_base + 3.60
+        sp_spire_d.add_cylinder_between([0, y_base - 0.14, 0], [0, y_base + 0.08, 0], 0.52, 0.46, segs=16, cap=True)
+
+        def mast_corner(ci, f):
+            half = 0.34 - 0.12 * f
+            sx, sz = (1 if ci in (0, 3) else -1), (1 if ci < 2 else -1)
+            return np.array([sx * half, y_base + 0.06 + (y_mast - y_base - 0.06) * f, sz * half])
+
+        n_panel = 5
+        for ci in range(4):
+            cn = (ci + 1) % 4
+            sp_spire_d.add_cylinder_between(mast_corner(ci, 0.0), mast_corner(ci, 1.0), 0.030, 0.026, segs=6, cap=True)
+            for k in range(n_panel):
+                f0, f1 = k / n_panel, (k + 1) / n_panel
+                sp_spire_d.add_cylinder_between(mast_corner(ci, f1), mast_corner(cn, f1), 0.016, 0.016, segs=5)
+                sp_spire_d.add_cylinder_between(mast_corner(ci, f0), mast_corner(cn, f1), 0.014, 0.014, segs=5)
+                sp_spire_d.add_cylinder_between(mast_corner(cn, f0), mast_corner(ci, f1), 0.014, 0.014, segs=5)
+        sp_spire_d.add_cylinder_between([0, y_mast - 0.02, 0], [0, y_mast + 0.05, 0], 0.34, 0.34, segs=16, cap=True)
+        # 平たい灯（楕円の断面を円すい台でつなぐ）
+        for k in range(8):
+            a0, a1 = (-0.5 + k / 8.0) * math.pi, (-0.5 + (k + 1) / 8.0) * math.pi
+            sp_spire_w.add_cylinder_between([0, y_lamp + 0.26 * math.sin(a0), 0], [0, y_lamp + 0.26 * math.sin(a1), 0],
+                                            max(0.002, 0.55 * math.cos(a0)), max(0.002, 0.55 * math.cos(a1)), segs=24)
+        sp_spire_d.add_cylinder_between([0, y_lamp + 0.20, 0], [0, y_rod, 0], 0.028, 0.008, segs=8, cap=True)
 
     else:
         # --- 1960s REMODELED: 24-stripe pleated 2-tone globe + horizontal neon rungs + 8-way crown ---
@@ -1222,7 +1278,7 @@ def build_scene(era="1953"):
     # 3. EQUATORIAL ROTATING LETTER BAND (1953 Lattice vs 1960s White Drum + Angel)
     # =========================================================================
     eq_box = get_b("EquatorialRotatingBand", "letter_box")
-    eq_face = get_b("EquatorialRotatingBand", "letter_face")
+    eq_face = get_b("EquatorialRotatingBand", "letter_face" if is_1960s else "letter_face_1953")
     eq_neon_r = get_b("EquatorialRotatingBand", "neon_red")
     eq_cer = get_b("EquatorialRotatingBand", "porcelain")
     eq_brs = get_b("EquatorialRotatingBand", "brass_clip")
@@ -1232,7 +1288,7 @@ def build_scene(era="1953"):
     # Shared ADR-001 18-char layout: Front 森永ミルクキャラメル / Back 森永チョコレート
     layout_items_1953 = [
         ("森", 1.00, 1.00, 1.06,  0.00), ("永", 1.00, 1.00, 1.06,  0.00),
-        ("ミ", 0.52, 0.52, 0.44,  0.72), ("ル", 0.52, 0.52, 0.44,  0.00), ("ク", 0.52, 0.52, 0.44, -0.72),
+        ("ミ", 0.52, 0.52, 0.44,  0.88), ("ル", 0.52, 0.52, 0.44,  0.00), ("ク", 0.52, 0.52, 0.44, -0.88),
         ("キ", 1.02, 1.02, 1.04,  0.00), ("ャ", 0.84, 0.84, 0.86,  0.02),
         ("ラ", 0.96, 0.96, 1.04,  0.00), ("メ", 0.96, 0.96, 1.04,  0.00), ("ル", 0.96, 0.96, 1.04,  0.00),
         ("森", 1.00, 1.00, 1.06,  0.00), ("永", 1.00, 1.00, 1.06,  0.00),
@@ -1242,9 +1298,9 @@ def build_scene(era="1953"):
     ]
 
     if not is_1960s:
-        # 1953 Open 3D Box-Lattice Ring + 2.42m Cutout Channel Letters
+        # 1953 Open 3D Box-Lattice Ring + Cutout Channel Letters
         r_carrier = BAND_R - 0.34
-        r_in_tr, r_out_tr = BAND_R - 0.95, BAND_R - 0.30
+        r_in_tr, r_out_tr = SPHERE_R + 0.57, BAND_R - 0.30
         for y_tr in (SPHERE_CY - 1.05, SPHERE_CY + 1.05):
             for r_c, dy_c in ((r_in_tr, -0.14), (r_in_tr, 0.14), (r_out_tr, -0.14), (r_out_tr, 0.14)):
                 cpts = [[r_c * math.cos(a), y_tr + dy_c, r_c * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 36, endpoint=False)]

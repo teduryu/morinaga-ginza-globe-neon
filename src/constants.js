@@ -7,13 +7,14 @@
 // ADR-001 (ACCEPTED): 1954 IEEJ primary paper (坂上達夫 p.993) + Apr 20, 1953 archival photo
 export const SPHERE_R = 6.06;  // 直径40尺 = 12.12 m (ADR-001)
 export const SPHERE_CY = 9.75; // 球体中心高（下部トラス架台クレードル整合）
-export const BAND_R = 7.58;    // 1953年初代 実物写真実測 BAND_D / SPHERE_D ≈ 1.251
-export const LETTER_H = 2.42;  // 赤道文字高さ 8尺 = 2.42 m (ADR-001)
-export const N_MERIDIANS = 24; // 経線24本（15°ピッチ・一次写真整合）
+// ADR-004: 1953年の写真からの実測（森永デジタルミュージアム、サン写真新聞 1953-04-20、建築写真文庫75）
+export const BAND_R = 8.05;    // 文字の前面の半径。球の半径の約1.33倍（写真から測定）
+export const LETTER_H = 2.95;  // 赤道文字の基準高さ。「キ」が約3.07 m = 球の半径の約0.5倍（写真から測定）
+export const N_MERIDIANS = 36; // 経線36本（10°ピッチ）
 export const LAT_DEGS = [
-  -75, -60, -45, -30, -15, 0,
-  15, 30, 45, 60, 75,
-]; // 緯線11段（赤道上下各5段＋赤道1段）
+  -80, -70, -60, -50, -40, -30, -20, -10, 0,
+  10, 20, 30, 40, 50, 60, 70, 80,
+]; // 緯線17段（10°ピッチ）
 
 // 1960s-1983 Remodeled Version (日東広告工業改修版) constants
 export const N_STRIPES_1960S = 24;   // 全周24条（半周12本視認・15°ピッチ）山形スイカ縦じま

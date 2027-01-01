@@ -3,11 +3,12 @@ import { addCylinderBetween, addTubePath, collectTubeSegmentation, buildTubeBloc
 
 /**
  * Builds the equatorial rotating box-lattice ring truss and 1950s Morinaga
- * hand-crafted flared-wedge channel letters with 2-3 tier glass-bent red neon.
+ * hand-crafted flared-wedge channel letters. At night the whole stroke glows
+ * (ADR-004); by day the face is dark red with a thin light edge.
  */
 export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const {
-    gBand, mats, makeNeonMaterial, addNeonTube,
+    gBand, mats, makeNeonMaterial, makeLetterFaceMaterial, addNeonTube,
   } = ctx;
 
 // =========================================================================
@@ -42,7 +43,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     addTubePath(gBand, rPts, 0.048, mats.steelDark, true, 8, 1.2);
   }
   // Upper & lower 3D box-lattice rotating ring trusses behind flat channel letters (彰国社4枚目写真完全準拠)
-  const rInTr = BAND_R - 0.95, rOutTr = BAND_R - 0.30, nSegTr = 36;
+  const rInTr = SPHERE_R + 0.57, rOutTr = BAND_R - 0.30, nSegTr = 36;
   for (const yTr of [SPHERE_CY - 1.05, SPHERE_CY + 1.05]) {
     for (const [rC, dyC] of [[rInTr, -0.14], [rInTr, 0.14], [rOutTr, -0.14], [rOutTr, 0.14]]) {
       const cPts = [];
@@ -65,6 +66,10 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   for (let i = 0; i < nSegTr; i++) {
     const a = (i * Math.PI * 2) / nSegTr, ca = Math.cos(a), sa = Math.sin(a);
     addCylinderBetween(gBand, new THREE.Vector3(rOutTr * ca, SPHERE_CY - 1.05, rOutTr * sa), new THREE.Vector3(rOutTr * ca, SPHERE_CY + 1.05, rOutTr * sa), 0.022, 0.022, mats.steelDark, 5);
+    // 上下の輪をつなぐ斜材（建築写真文庫75の近接写真）
+    const aN = ((i + 1) * Math.PI * 2) / nSegTr;
+    const yA = (i % 2 === 0) ? -1.05 : 1.05;
+    addCylinderBetween(gBand, new THREE.Vector3(rOutTr * ca, SPHERE_CY + yA, rOutTr * sa), new THREE.Vector3(rOutTr * Math.cos(aN), SPHERE_CY - yA, rOutTr * Math.sin(aN)), 0.022, 0.022, mats.steelDark, 5);
   }
   for (const yt of [yTrackTop, yTrackBot]) {
     const tPts = [];
@@ -94,7 +99,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     return new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th));
   }
 
-  function addCurvedChannelLetter(glyph, thCenter, charW, charH, neonPair, yOffset = 0, charIdx = 0) {
+  function addCurvedChannelLetter(glyph, thCenter, charW, charH, neonPair, faceMat, yOffset = 0, charIdx = 0) {
     const uJitter = (charIdx * 0.37) % 1.0;
     const vJitter = (charIdx * 0.61) % 1.0;
     // Flat polygonal tangent-plane channel letter + crisp white front outline rim lip (彰国社屋上写真完全準拠)
@@ -138,7 +143,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       geoF.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoF.setIndex(idxF);
       geoF.computeVertexNormals();
-      gBand.add(new THREE.Mesh(geoF, mats.letterFace));
+      gBand.add(new THREE.Mesh(geoF, faceMat));
 
       const geoB = new THREE.BufferGeometry();
       geoB.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3));
@@ -187,7 +192,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
         geoS.setIndex(sIdx);
         geoS.computeVertexNormals();
         gBand.add(new THREE.Mesh(geoS, mats.letterBox));
-        addTubePath(gBand, rimPts, 0.017, mats.letterBox, true, 4, 1.0);
+        addTubePath(gBand, rimPts, 0.030, mats.letterEdge, true, 4, 1.0);
       }
     }
 
@@ -223,9 +228,9 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       if (evenPts.length < 3) continue;
       const nPts = evenPts.map(([x, y]) => planePt(-x, y, rNeon));
       const insOffset = rNeon - rFront;
-      addNeonTube(gBandNeon, nPts, 0.024, neonPair, true, 1.0, 2.05);
+      addNeonTube(gBandNeon, nPts, 0.018, neonPair, true, 1.0, 1.6);
       // M-16: 1.5 m physical glass-tube segmentation & black blockout sleeves
-      collectTubeSegmentation(nPts, 0.024, true, 1.5, bandSegList);
+      collectTubeSegmentation(nPts, 0.018, true, 1.5, bandSegList);
       let acc = 0;
       for (let i = 0; i < nPts.length; i++) {
         const pA = nPts[i], pB = nPts[(i + 1) % nPts.length];
@@ -243,7 +248,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   // [char, advanceWt, glyphWWt, heightScale, yOffset, neonPair]
   const layout = [
     ['森', 1.00, 1.00, 1.06,  0.00, letterWhite], ['永', 1.00, 1.00, 1.06,  0.00, letterWhite],
-    ['ミ', 0.52, 0.52, 0.44,  0.72, letterWhite], ['ル', 0.52, 0.52, 0.44,  0.00, letterWhite], ['ク', 0.52, 0.52, 0.44, -0.72, letterWhite],
+    ['ミ', 0.52, 0.52, 0.44,  0.88, letterWhite], ['ル', 0.52, 0.52, 0.44,  0.00, letterWhite], ['ク', 0.52, 0.52, 0.44, -0.88, letterWhite],
     ['キ', 1.02, 1.02, 1.04,  0.00, letterWhite], ['ャ', 0.84, 0.84, 0.86,  0.02, letterWhite], ['ラ', 0.96, 0.96, 1.04,  0.00, letterWhite],
     ['メ', 0.96, 0.96, 1.04,  0.00, letterWhite], ['ル', 0.96, 0.96, 1.04,  0.00, letterWhite],
     // ADR-001: 1953 back-side equatorial text is 「森永チョコレート」 (without 「ミルク」)
@@ -270,13 +275,18 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     const isFront = (np === letterWhite);
     const charPair = makeNeonMaterial(
       NEON_PALETTE.deepRed,
-      isFront ? NEON_PALETTE.deepRed : NEON_PALETTE.yellow
+      isFront ? NEON_PALETTE.deepRed : NEON_PALETTE.yellow,
+      0.5
     );
+    // 昼の写真では面が無地に見えるため、消えた管の照り返しを抑える
+    charPair.core.clearcoat = 0.25;
+    charPair.core.envMapIntensity = 0.25;
     charPair.microVar = 0.96 + ((charIdx * 7) % 9) * 0.01;
     const orderIdx = isFront ? frontOrder++ : backOrder++;
-    letterCharGroups.push({ pair: charPair, side: isFront ? 'front' : 'back', orderIdx });
+    const faceMat = makeLetterFaceMaterial();
+    letterCharGroups.push({ pair: charPair, faceMat, side: isFront ? 'front' : 'back', orderIdx });
     if (GLYPH_PATHS[ch]) {
-      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, charPair, yOff, charIdx++);
+      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, charPair, faceMat, yOff, charIdx++);
       const caC = Math.cos(thC), saC = Math.sin(thC);
       addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yRailBot, rCarrier * saC), new THREE.Vector3(rCarrier * caC, yRailTop, rCarrier * saC), 0.028, 0.028, mats.steelDark, 6);
       for (const yrB of [yRailBot, yRailTop]) {

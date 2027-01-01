@@ -20,7 +20,7 @@ async function init() {
   const pipeline = createRenderPipeline();
   const { scene, camera, renderer, envMaps, lights } = pipeline;
   const matSys = createMaterials();
-  const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode: setMaterialPalette, getPaletteMode } = matSys;
+  const { mats, applyWeathering, makeNeonMaterial, makeLetterFaceMaterial, applyPaletteMode: setMaterialPalette, getPaletteMode } = matSys;
   function applyPaletteMode(mode) {
     setMaterialPalette(mode);
     document.querySelectorAll('.palette-btn').forEach((b) => b.classList.toggle('active', b.dataset.palette === mode));
@@ -50,6 +50,7 @@ async function init() {
   const gNeon = new THREE.Group();
   const gHW = new THREE.Group();
   const gMaint1953 = new THREE.Group();
+  const gMaint1960s = new THREE.Group();
   gEra1953.add(gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW, gMaint1953);
 
   // 1960s-1983 Remodeled sub-groups
@@ -59,7 +60,7 @@ async function init() {
   const gSpire1960s = new THREE.Group();
   const gNeon1960s = new THREE.Group();
   const gHW1960s = new THREE.Group();
-  gEra1960s.add(gSphere1960s, gShell1960s, gBand1960s, gSpire1960s, gNeon1960s, gHW1960s);
+  gEra1960s.add(gSphere1960s, gShell1960s, gBand1960s, gSpire1960s, gNeon1960s, gHW1960s, gMaint1960s);
 
   // Shared hardware lists (from lower truss & building)
   const sharedInsulators = [];
@@ -94,6 +95,7 @@ async function init() {
     gHW: gHWShared,
     gSphere1953: gSphere,
     gMaint1953,
+    gMaint1960s,
     mats,
     instInsulators: sharedInsulators,
     instBolts: sharedBolts,
@@ -107,11 +109,11 @@ async function init() {
   const ctx1953 = {
     scene, renderer,
     gSphere, gShell, gStars, gBand, gSpire, gNeon, gHW,
-    mats, makeNeonMaterial, addNeonTube: addNeonTube1953,
+    mats, makeNeonMaterial, makeLetterFaceMaterial, addNeonTube: addNeonTube1953,
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
     instInsulators, instBolts, instBoots,
   };
-  const { spireWhite, spireYellow, gAvLight1953 } = buildGlobeAndSpire(ctx1953);
+  const { spireWhite, globeLamp, gAvLight1953 } = buildGlobeAndSpire(ctx1953);
   const {
     gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
     letterWhite, letterYellow, letterCharGroups,
@@ -155,6 +157,9 @@ async function init() {
     gEra1953.visible = is53;
     gEra1960s.visible = !is53;
     if (buildingCtrl && buildingCtrl.setEra) buildingCtrl.setEra(currentEra);
+    // ADR-004: 1953年の架台は明るい塗装、格子のにじみは写真に合わせて弱くする
+    mats.trussSteel.color.setHex(is53 ? 0xb6bab2 : 0x323740);
+    pipeline.setBloomScale(is53 ? 0.55 : 1.0);
 
     // Update HUD title & subtitle
     setStat(
@@ -164,7 +169,7 @@ async function init() {
     setStat(
       'hud-sub-title',
       is53
-        ? '球体直径 40尺(12.12m) / 24×11格子ネオン＋切り抜き回転文字 / 横山操デザイン'
+        ? '球体直径 40尺(12.12m) / 36×17格子ネオン＋切り抜き回転文字 / 横山操デザイン'
         : '球体直径 40尺(12.12m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋6代目エンゼルマーク / 日東広告工業改修'
     );
 
@@ -210,8 +215,7 @@ async function init() {
     letterYellow,
     letterCharGroups,
     spireWhite,
-    spireYellow,
-    letterFaceMat: mats.letterFace,
+    globeLamp,
     stripeBrightGroups,
     stripeDarkGroups,
     gBandWhiteRows1960s,
@@ -368,7 +372,7 @@ async function init() {
       gHW1960s.visible = v;
       gBandHW1960s.visible = v;
     }],
-    ['lyr-maint', () => { const v = document.getElementById('lyr-maint').checked; gMaint.visible = v; gMaint1953.visible = v; }],
+    ['lyr-maint', () => { const v = document.getElementById('lyr-maint').checked; gMaint.visible = v; gMaint1953.visible = v; gMaint1960s.visible = v; }],
     ['lyr-covers', () => { gWeatherCovers.visible = document.getElementById('lyr-covers').checked; }],
     ['lyr-avlight', () => {
       const v = document.getElementById('lyr-avlight').checked;
@@ -538,6 +542,7 @@ async function init() {
   enableShadows(gTruss, true, true);
   enableShadows(gMaint, false, true);
   enableShadows(gMaint1953, false, true);
+  enableShadows(gMaint1960s, false, true);
   enableShadows(gShell, true, true);
   enableShadows(gShell1960s, true, true);
   enableShadows(gBand, true, true);
