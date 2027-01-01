@@ -18,9 +18,12 @@ export const LAT_DEGS = [
 
 // 1960s-1983 Remodeled Version (日東広告工業改修版) constants
 export const N_STRIPES_1960S = 24;   // 全周24条（半周12本視認・15°ピッチ）山形スイカ縦じま
-export const BAND_R_1960S = 6.92;    // 赤道白ネオン帯 実測比 BAND_D / SPHERE_D ≈ 1.142
-export const BAND_H_1960S = 2.56;    // 赤道白ネオン帯 高さ
-export const LETTER_H_1960S = 1.86;  // 赤道白帯上の赤色立体文字高さ
+// ADR-005: 1967〜71年ごろの写真からの実測（1971年の夜景、1967年の昼、NEOS 137号）
+export const BAND_R_1960S = 7.43;    // 帯の半径。球の半径の約1.23倍で、球から約1.4 m離れて回る
+export const BAND_H_1960S = 2.00;    // 帯の高さ
+export const LETTER_H_1960S = 2.05;  // 文字の高さ（帯いっぱいで、わずかにはみ出す）
+export const ANGEL_W_1960S = 2.60;   // エンゼルの板の幅
+export const ANGEL_H_1960S = 2.80;   // エンゼルの板の高さ（帯の約1.4倍）
 
 // 7 Authentic 1953 Neon Colors (濃赤, 赤, 青, 濃青, 白, 黄, 緑) + 1960s archival colors
 export const NEON_PALETTE = {
@@ -38,6 +41,9 @@ export const NEON_PALETTE = {
   yellow:     0xffdc2e,
   warmCrown:  0xffe694,
   green:      0x24ff66,
+  tealGreen:  0x1fd090, // 1960年代版の暗い縞（青緑）
+  yellowGreen: 0x93c24a, // 1960年代版の暗い縞（黄緑）
+  paleBlueWhite: 0xd6e8ff, // 1960年代版の白い帯の縁
 };
 
 export const CAMERA_PRESETS = {

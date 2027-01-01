@@ -1,5 +1,5 @@
 import {
-  SPHERE_R, SPHERE_CY, BAND_R_1960S, BAND_H_1960S, LETTER_H_1960S, NEON_PALETTE,
+  SPHERE_R, SPHERE_CY, BAND_R_1960S, BAND_H_1960S, LETTER_H_1960S, ANGEL_W_1960S, ANGEL_H_1960S, NEON_PALETTE,
 } from '../constants.js';
 import { addCylinderBetween, addTubePath, collectTubeSegmentation, buildTubeBlockoutInstances } from '../core/geometry.js';
 
@@ -457,6 +457,8 @@ function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, fr
     const yTop = yBot + plaqueH;
     pushQuad(cylPt(rFront, th0, yTop), cylPt(rFront, th1, yTop), cylPt(rBack, th1, yTop), cylPt(rBack, th0, yTop));
     pushQuad(cylPt(rBack, th0, yBot), cylPt(rBack, th1, yBot), cylPt(rFront, th1, yBot), cylPt(rFront, th0, yBot));
+    // 裏板。帯の上下にはみ出した所は、裏から見える
+    pushQuad(cylPt(rBack, th1, yBot), cylPt(rBack, th0, yBot), cylPt(rBack, th0, yTop), cylPt(rBack, th1, yTop));
   }
   const thLeft = thCenter + halfAngle;
   const thRight = thCenter - halfAngle;
@@ -557,41 +559,64 @@ function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, fr
   return group;
 }
 
+const DEG = Math.PI / 180;
+
+// 帯に並ぶ文字。角度は手前のエンゼルの板を0度として右回りに測る。幅、高さ、上下のずれは m。
+// 位置と大きさは写真から測定（ADR-005）。写真の裏側に隠れた ラ、メ、ル と ー、ト は間隔をそろえた推測。
+const CARAMEL_LETTERS = [
+  ['森', 28.0, 2.05, 1.00, 0.00], ['永', 47.0, 2.00, 1.00, 0.00],
+  ['ミ', 62.0, 0.88, 0.43, 0.58], ['ル', 72.0, 0.92, 0.42, 0.08], ['ク', 82.0, 0.88, 0.42, -0.44],
+  ['キ', 96.0, 2.00, 1.00, 0.00], ['ャ', 113.0, 1.50, 0.76, -0.09],
+  ['ラ', 128.5, 1.66, 1.00, 0.00], ['メ', 144.0, 1.76, 1.00, 0.00], ['ル', 159.5, 1.80, 1.00, 0.00],
+];
+const CHOCO_LETTERS = [
+  ['森', 27.7, 2.05, 1.00, 0.00], ['永', 46.6, 2.00, 1.00, 0.00],
+  ['チ', 64.3, 1.90, 1.00, 0.00], ['ョ', 79.0, 1.34, 0.68, -0.10],
+  ['コ', 94.3, 1.75, 1.00, 0.00], ['レ', 111.0, 1.66, 0.97, 0.00],
+  ['ー', 127.5, 1.62, 1.00, 0.00], ['ト', 144.5, 1.45, 1.00, 0.00],
+];
+// 文字ごとの板のすき間 [角度, 幅 m]。チョコレート側の広いすき間は1971年の夜景で見えるもの。ほかは推測
+const CARAMEL_GAPS = [[19.4, 0.16], [56.6, 0.14], [87.4, 0.14], [105.2, 0.14], [120.5, 0.14], [136.3, 0.14], [151.8, 0.14]];
+const CHOCO_GAPS = [[19.3, 0.26], [55.7, 0.46], [72.7, 0.28], [86.1, 0.14], [102.8, 0.14], [119.2, 0.14], [136.8, 0.14], [153.0, 0.26]];
+const RED_OVERLAP_DEG = 13.2; // 赤い地は、チョコレート側の手前の板を右へ少しはみ出す（NEOS 137号の写真）
+const GROUND_PITCH = 0.107;   // 地の管の間隔（1971年の夜景から測定）
+
 /**
- * Builds the 1960s-1983 equatorial white-neon background drum band:
- * - Solid white-painted cylindrical drum with dark upper/lower overhang flanges & soffit
- * - 11 dense horizontal rings of cool-white neon tubing forming the luminous white ground
- * - Upper & lower crimson-rose rim neon trim rings (verified in 1966 8mm color footage)
- * - Bold red 3D channel letters ("森永ミルクキャラメル" / "森永チョコレート") with red neon
- * - Two curved protruding white plaques bearing the high-fidelity 1951–1986 6th-gen
- *   Morinaga Angel Mark (cherub + feathered wings + TM monogram) with 3D circular red neon ring
+ * 1960年代改修版の赤道帯（ADR-005）。
+ * - キャラメル側は赤い地に白い文字、チョコレート側は白い地に赤い文字
+ * - 地の管は縦向き。文字ごとの板に分かれ、板の間は光らない
+ * - 帯は球から離れて回り、すき間から内側が見える
+ * - エンゼルの板は帯より上下にはみ出す
  */
 export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const {
-    gBand1960s, mats, makeNeonMaterial, addNeonTube,
+    gBand1960s, mats, makeNeonMaterial, addNeonTube, addMeters1960s,
   } = ctx;
 
   const gBandNeon1960s = new THREE.Group();
-  const gBandWhiteRows1960s = new THREE.Group();
+  const gBandWhiteRows1960s = new THREE.Group(); // 地の管（白と赤の両方）
   const gBandDetail1960s = new THREE.Group();
   const gBandHW1960s = new THREE.Group();
   gBandNeon1960s.add(gBandWhiteRows1960s);
   gBand1960s.add(gBandNeon1960s, gBandDetail1960s, gBandHW1960s);
 
-  const R = BAND_R_1960S;       // 6.92 m (ADR-001)
-  const H = BAND_H_1960S;       // 2.38 m
-  const halfH = H * 0.5;        // 1.19 m
-  const yTrackTop = SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
-  const yTrackBot = SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
+  const R = BAND_R_1960S;
+  const H = BAND_H_1960S;
+  const halfH = H * 0.5;
+  const yRail = 0.42; // 帯を受けるレール。球の側の、帯の裏に隠れる高さ
 
-  const bandGroundWhite = makeNeonMaterial(NEON_PALETTE.coolWhite, NEON_PALETTE.coolWhite);
-  const bandRimRed1960s = makeNeonMaterial(NEON_PALETTE.rosePink, NEON_PALETTE.crimson);
-  const letterRed1960s = makeNeonMaterial(NEON_PALETTE.crimson, NEON_PALETTE.crimson);
-  const angelRed1960s = makeNeonMaterial(NEON_PALETTE.crimson, NEON_PALETTE.crimson);
-  bandGroundWhite.microVar = 1.0;
-  bandRimRed1960s.microVar = 1.0;
-  letterRed1960s.microVar = 1.0;
-  angelRed1960s.microVar = 1.0;
+  const makePair = (hex) => {
+    const pair = makeNeonMaterial(hex, hex);
+    pair.microVar = 1.0;
+    return pair;
+  };
+  const bandGroundWhite = makePair(NEON_PALETTE.coolWhite);
+  const bandGroundRed = makePair(NEON_PALETTE.rosePink);
+  const bandRimWhite1960s = makePair(NEON_PALETTE.paleBlueWhite);
+  const bandRimRed1960s = makePair(NEON_PALETTE.rosePink);
+  const letterRed1960s = makePair(NEON_PALETTE.crimson);
+  const letterWhite1960s = makePair(NEON_PALETTE.coolWhite);
+  const angelRed1960s = makePair(NEON_PALETTE.crimson);
 
   const angelTex = buildSixthGenAngelTexture();
   const angelFaceMat1960s = new THREE.MeshStandardMaterial({
@@ -604,169 +629,196 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     envMapIntensity: 0.18,
   });
 
-  // 1. Internal carrier rails & radial struts linking to sphere tracks
-  const rInnerDrum = R - 0.24;
-  for (const yt of [yTrackTop, yTrackBot]) {
-    const tPts = [];
-    for (let i = 0; i < 64; i++) {
-      const a = (i * Math.PI * 2) / 64;
-      tPts.push(new THREE.Vector3((SPHERE_R + 0.08) * Math.cos(a), yt, (SPHERE_R + 0.08) * Math.sin(a)));
-    }
-    addTubePath(gBand1960s, tPts, 0.042, mats.steelDark, true, 8, 1.2);
+  // 1. 球の側のレールと、帯を支える腕
+  const rInnerDrum = R - 0.15;
+  const rRail = SPHERE_R + 0.42; // truss.js の案内ローラー（1960年代版）が内側から当たる
+  const ringPts = (r, y, n) => Array.from({ length: n }, (_, i) => {
+    const a = (i * Math.PI * 2) / n;
+    return new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a));
+  });
+  for (const sgn of [-1, 1]) {
+    addTubePath(gBand1960s, ringPts(rRail, SPHERE_CY + sgn * yRail, 64), 0.042, mats.steelDark, true, 8, 1.2);
+    addTubePath(gBand1960s, ringPts(rInnerDrum - 0.05, SPHERE_CY + sgn * (halfH - 0.14), 64), 0.036, mats.steelDark, true, 6, 1.2);
   }
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI * 2) / 16;
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI * 2) / 24;
     const ca = Math.cos(a), sa = Math.sin(a);
-    for (const [yt, yr] of [[yTrackTop, SPHERE_CY + halfH - 0.16], [yTrackBot, SPHERE_CY - halfH + 0.16]]) {
-      addCylinderBetween(
-        gBand1960s,
-        new THREE.Vector3((SPHERE_R + 0.08) * ca, yt, (SPHERE_R + 0.08) * sa),
-        new THREE.Vector3(rInnerDrum * ca, yr, rInnerDrum * sa),
-        0.040, 0.036, mats.steelDark, 6
-      );
+    for (const sgn of [-1, 1]) {
+      const pRail = new THREE.Vector3(rRail * ca, SPHERE_CY + sgn * yRail, rRail * sa);
+      const pRim = new THREE.Vector3((rInnerDrum - 0.05) * ca, SPHERE_CY + sgn * (halfH - 0.14), (rInnerDrum - 0.05) * sa);
+      addCylinderBetween(gBand1960s, pRail, pRim, 0.034, 0.030, mats.steelDark, 6);
     }
+    addCylinderBetween(
+      gBand1960s,
+      new THREE.Vector3((rInnerDrum - 0.05) * ca, SPHERE_CY - halfH + 0.14, (rInnerDrum - 0.05) * sa),
+      new THREE.Vector3((rInnerDrum - 0.05) * ca, SPHERE_CY + halfH - 0.14, (rInnerDrum - 0.05) * sa),
+      0.026, 0.026, mats.steelDark, 5
+    );
   }
 
-  // 2. Solid white cylindrical drum
-  const drumOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(R, R, H, 72, 1, true),
-    mats.bandDrumWhite1960s
-  );
-  drumOuter.position.set(0, SPHERE_CY, 0);
-  gBand1960s.add(drumOuter);
+  // 2. 帯の板。rel は手前の板（A: キャラメルの前、B: チョコレートの前）から右回りの角度
+  const TH_A = Math.PI * 0.98;
+  const thCaramel = (rel) => TH_A - rel * DEG;
+  const thChoco = (rel) => TH_A - Math.PI - rel * DEG;
+  const mToDeg = (m) => m / R / DEG;
+
+  // 帯の面の一部。u は管の間隔に合わせ、材質側の repeat(3, 3) を見込んで割っておく
+  function addArc(thFrom, thTo, r, y0, y1, mat, outward = true) {
+    const span = thFrom - thTo; // 右回り（角度が減る向き）に進む
+    const n = Math.max(1, Math.ceil(span / (3.5 * DEG)));
+    const pos = [], uv = [], norm = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const th = thFrom - (span * i) / n;
+      const u = ((span * i) / n) * R / (GROUND_PITCH * 8) / 3;
+      const k = outward ? 1 : -1;
+      for (const [y, v] of [[y0, 0], [y1, 1 / 3]]) {
+        pos.push(r * Math.cos(th), SPHERE_CY + y, r * Math.sin(th));
+        norm.push(k * Math.cos(th), 0, k * Math.sin(th));
+        uv.push(u, v);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const b0 = i * 2;
+      if (outward) idx.push(b0, b0 + 2, b0 + 3, b0, b0 + 3, b0 + 1);
+      else idx.push(b0, b0 + 3, b0 + 2, b0, b0 + 1, b0 + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, mat);
+    gBand1960s.add(mesh);
+    return mesh;
+  }
 
   const drumInner = new THREE.Mesh(
-    new THREE.CylinderGeometry(rInnerDrum, rInnerDrum, H - 0.06, 48, 1, true),
+    new THREE.CylinderGeometry(rInnerDrum, rInnerDrum, H - 0.04, 72, 1, true),
     mats.bandFlangeDark1960s
   );
   drumInner.position.set(0, SPHERE_CY, 0);
   gBand1960s.add(drumInner);
-
-  // Dark upper & lower overhang flanges
   for (const sgn of [-1, 1]) {
-    const yEdge = SPHERE_CY + sgn * (halfH + 0.035);
-    // Annular overhang flange (open center so interior slip-ring & ring gear remain visible)
-    const flangeOuter = new THREE.Mesh(
-      new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.09, 72, 1, true),
-      mats.bandFlangeDark1960s
-    );
-    flangeOuter.position.set(0, yEdge, 0);
-    gBand1960s.add(flangeOuter);
-    for (const dy of [-0.045, 0.045]) {
-      const capRing = new THREE.Mesh(
-        new THREE.RingGeometry(rInnerDrum, R + 0.15, 72),
-        mats.bandFlangeDark1960s
-      );
-      capRing.rotation.x = dy > 0 ? -Math.PI / 2 : Math.PI / 2;
-      capRing.position.set(0, yEdge + dy, 0);
-      gBand1960s.add(capRing);
-    }
-
-    const soffit = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        sgn > 0 ? SPHERE_R * 0.97 : R + 0.12,
-        sgn > 0 ? R + 0.12 : SPHERE_R * 0.97,
-        0.22, 64, 1, true
-      ),
-      mats.bandFlangeDark1960s
-    );
-    soffit.position.set(0, SPHERE_CY + sgn * (halfH + 0.11), 0);
-    gBand1960s.add(soffit);
+    const lip = new THREE.Mesh(new THREE.RingGeometry(rInnerDrum - 0.02, R + 0.02, 96), mats.bandFlangeDark1960s);
+    lip.rotation.x = sgn > 0 ? -Math.PI / 2 : Math.PI / 2;
+    lip.position.set(0, SPHERE_CY + sgn * (halfH + 0.004), 0);
+    gBand1960s.add(lip);
   }
 
-  // Subtle vertical panel seam lines around the white drum
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI * 2) / 24;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    addCylinderBetween(
-      gBandDetail1960s,
-      new THREE.Vector3((R + 0.014) * ca, SPHERE_CY - halfH, (R + 0.014) * sa),
-      new THREE.Vector3((R + 0.014) * ca, SPHERE_CY + halfH, (R + 0.014) * sa),
-      0.008, 0.008, mats.steelPainted, 4
-    );
-  }
-
-  // 3. Dense 11-row horizontal white neon tubing wrapping the equatorial band ("地の白ネオン")
   const bandInsList1960s = [];
   const bandBoltList1960s = [];
   const bandBootList1960s = [];
   const bandSegList1960s = [];
-  const nWhiteRows = 11;
-  const rWhiteNeon = R + 0.048;
-  for (let row = 0; row < nWhiteRows; row++) {
-    const u = row / (nWhiteRows - 1);
-    const yRow = SPHERE_CY - 1.00 + u * 2.00;
-    const pts = [];
-    const segs = 72;
-    for (let i = 0; i < segs; i++) {
-      const a = (i * Math.PI * 2) / segs;
-      pts.push(new THREE.Vector3(rWhiteNeon * Math.cos(a), yRow, rWhiteNeon * Math.sin(a)));
-    }
-    addNeonTube(gBandWhiteRows1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
-    // M-16: 1.5 m glass tube breaks + black blockout sleeves on equatorial white rows
-    collectTubeSegmentation(pts, 0.020, true, 1.65, bandSegList1960s);
+  const groundTubes = { white: [], red: [] };
+  const plaqueHalfDeg = mToDeg(ANGEL_W_1960S * 0.5);
 
-    // M-14: Insulators on all 11 white neon rows (staggered pitch on odd rows)
-    const nIns = 36;
-    const phaseShift = (row % 2 === 1) ? (Math.PI / nIns) : 0;
-    for (let i = 0; i < nIns; i++) {
-      const a = (i * Math.PI * 2) / nIns + phaseShift;
-      const nOut = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      bandInsList1960s.push({
-        pos: new THREE.Vector3(R * Math.cos(a), yRow, R * Math.sin(a)),
-        normal: nOut,
-        height: 0.048,
-      });
+  // 光る板とすき間に分けて帯を張り、光る板には縦の管の位置を割り付ける
+  function addGroundSide(thOf, gaps, relStart, relEnd, kind) {
+    const litMat = kind === 'red' ? mats.bandDrumRed1960s : mats.bandDrumWhite1960s;
+    const gapMat = kind === 'red' ? mats.bandGapRed1960s : mats.bandGapWhite1960s;
+    let cur = relStart;
+    const litArc = (r0, r1) => {
+      if (r1 - r0 < 0.2) return;
+      addArc(thOf(r0), thOf(r1), R, -halfH, halfH, litMat);
+      const len = (r1 - r0) * DEG * R;
+      const n = Math.max(1, Math.floor(len / GROUND_PITCH));
+      for (let i = 0; i < n; i++) {
+        const rel = r0 + ((r1 - r0) * (i + 0.5)) / n;
+        // エンゼルの板の裏になる所には管を置かない
+        const fromPlaque = Math.min(Math.abs(rel), Math.abs(rel - 180));
+        if (fromPlaque < plaqueHalfDeg - 0.6) continue;
+        groundTubes[kind].push(thOf(rel));
+      }
+      // 板の継ぎ目の縁
+      for (const rel of [r0, r1]) {
+        const th = thOf(rel);
+        addCylinderBetween(
+          gBandDetail1960s,
+          new THREE.Vector3((R + 0.012) * Math.cos(th), SPHERE_CY - halfH, (R + 0.012) * Math.sin(th)),
+          new THREE.Vector3((R + 0.012) * Math.cos(th), SPHERE_CY + halfH, (R + 0.012) * Math.sin(th)),
+          0.010, 0.010, mats.steelDark, 4
+        );
+      }
+    };
+    for (const [rel, w] of gaps) {
+      const half = mToDeg(w * 0.5);
+      litArc(cur, rel - half);
+      addArc(thOf(rel - half), thOf(rel + half), R, -halfH, halfH, gapMat);
+      cur = rel + half;
     }
-    // M-14: Paired electrode boots along segmented white neon rings (12 pairs/row, staggered)
-    const nBoots = 12;
-    const bootShift = (row % 3) * ((Math.PI * 2) / (nBoots * 3));
-    for (let i = 0; i < nBoots; i++) {
-      const a = (i * Math.PI * 2) / nBoots + bootShift;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      bandBootList1960s.push({
-        pos: new THREE.Vector3(rWhiteNeon * ca, yRow, rWhiteNeon * sa),
-        normal: new THREE.Vector3(ca, 0, sa),
-        tangent: new THREE.Vector3(-sa, 0, ca),
-      });
-    }
+    litArc(cur, relEnd);
+  }
+  addGroundSide(thCaramel, CARAMEL_GAPS, 0, 180 + RED_OVERLAP_DEG, 'red');
+  addGroundSide(thChoco, CHOCO_GAPS, RED_OVERLAP_DEG, 180, 'white');
+
+  // 3. 地の縦の管（インスタンス描画）
+  const rGround = R + 0.046;
+  const tubeLen = H - 0.10;
+  const dummy = new THREE.Object3D();
+  const coreGeo = new THREE.CylinderGeometry(0.019, 0.019, tubeLen, 6, 1, true);
+  const glowGeo = new THREE.CylinderGeometry(0.044, 0.044, tubeLen + 0.03, 6, 1, true);
+  for (const [kind, pair] of [['white', bandGroundWhite], ['red', bandGroundRed]]) {
+    const list = groundTubes[kind];
+    const core = new THREE.InstancedMesh(coreGeo, pair.core, list.length);
+    const glow = new THREE.InstancedMesh(glowGeo, pair.glow, list.length);
+    glow.userData.isGlow = true;
+    list.forEach((th, i) => {
+      const ca = Math.cos(th), sa = Math.sin(th);
+      dummy.position.set(rGround * ca, SPHERE_CY, rGround * sa);
+      dummy.updateMatrix();
+      core.setMatrixAt(i, dummy.matrix);
+      glow.setMatrixAt(i, dummy.matrix);
+      const nOut = new THREE.Vector3(ca, 0, sa);
+      if (i % 2 === 0) {
+        for (const y of [-0.62, 0.62]) {
+          bandInsList1960s.push({ pos: new THREE.Vector3(R * ca, SPHERE_CY + y, R * sa), normal: nOut.clone(), height: 0.046 });
+        }
+      }
+      if (i % 3 === 0) {
+        const y = (i % 6 === 0 ? -1 : 1) * (tubeLen * 0.5 - 0.03);
+        bandBootList1960s.push({
+          pos: new THREE.Vector3(rGround * ca, SPHERE_CY + y, rGround * sa),
+          normal: nOut, tangent: new THREE.Vector3(0, 1, 0),
+        });
+      }
+    });
+    [core, glow].forEach((im) => {
+      im.frustumCulled = false;
+      im.instanceMatrix.needsUpdate = true;
+    });
+    gBandWhiteRows1960s.add(core, glow);
+    if (addMeters1960s) addMeters1960s(list.length * tubeLen);
   }
 
-  // Upper & lower crimson-rose trim neon rings framing the equatorial band (1966 8mm footage)
-  for (const sgn of [-1, 1]) {
-    const yTrim = SPHERE_CY + sgn * (halfH - 0.055);
-    const rTrim = R + 0.148;
-    const pts = [];
-    for (let i = 0; i < 72; i++) {
-      const a = (i * Math.PI * 2) / 72;
-      pts.push(new THREE.Vector3(rTrim * Math.cos(a), yTrim, rTrim * Math.sin(a)));
-    }
-    addNeonTube(gBandNeon1960s, pts, 0.024, bandRimRed1960s, true, 1.0, 2.35);
-    collectTubeSegmentation(pts, 0.024, true, 1.65, bandSegList1960s);
-
-    // M-14: Standoff insulators & electrode boots on upper/lower rose-pink rim rings
-    for (let i = 0; i < 36; i++) {
-      const a = (i * Math.PI * 2) / 36;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      bandInsList1960s.push({
-        pos: new THREE.Vector3(R * ca, yTrim, R * sa),
-        normal: new THREE.Vector3(ca, 0, sa),
-        height: rTrim - R,
-      });
-    }
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI * 2) / 12 + (sgn > 0 ? 0.12 : -0.12);
-      const ca = Math.cos(a), sa = Math.sin(a);
-      bandBootList1960s.push({
-        pos: new THREE.Vector3(rTrim * ca, yTrim, rTrim * sa),
-        normal: new THREE.Vector3(ca, 0, sa),
-        tangent: new THREE.Vector3(-sa, 0, ca),
-      });
+  // 帯の上下の縁の管。色は地に合わせる（赤い側は赤、白い側は青みのある白）
+  function addRim(thFrom, thTo, pair) {
+    const n = 48;
+    for (const sgn of [-1, 1]) {
+      const y = SPHERE_CY + sgn * (halfH + 0.022);
+      const r = R + 0.050;
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const th = thFrom + ((thTo - thFrom) * i) / n;
+        pts.push(new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th)));
+      }
+      addNeonTube(gBandNeon1960s, pts, 0.022, pair, false, 1.5, 2.3);
+      collectTubeSegmentation(pts, 0.022, false, 1.65, bandSegList1960s);
+      for (let i = 2; i < n; i += 4) {
+        const p = pts[i];
+        const nOut = new THREE.Vector3(p.x, 0, p.z).normalize();
+        bandInsList1960s.push({
+          pos: new THREE.Vector3(R * nOut.x, y - sgn * 0.03, R * nOut.z), normal: nOut, height: r - R,
+        });
+      }
     }
   }
+  addRim(thCaramel(0.5), thCaramel(180 + RED_OVERLAP_DEG - 0.5), bandRimRed1960s);
+  addRim(thChoco(RED_OVERLAP_DEG + 0.5), thChoco(179.5), bandRimWhite1960s);
 
-  // 4. Red 3D raised channel letters floating in front of the white neon ground
-  function addRaisedRedLetter(glyph, thCenter, charW, charH, yOffset = 0, charIdx = 0) {
+  // 4. 地の前に立つ箱文字。白い地には赤、赤い地には白
+  const redStyle = { face: mats.letterFaceRed1960s, box: mats.letterBoxRed1960s, pair: letterRed1960s };
+  const whiteStyle = { face: mats.letterFaceWhite1960s, box: mats.letterBoxWhite1960s, pair: letterWhite1960s };
+  function addRaisedLetter(glyph, thCenter, charW, charH, yOffset, charIdx, style) {
     const uJitter = (charIdx * 0.41) % 1.0;
     const vJitter = (charIdx * 0.59) % 1.0;
     const rBack = R + 0.095;
@@ -817,14 +869,14 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       geoF.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoF.setIndex(idxF);
       geoF.computeVertexNormals();
-      gBand1960s.add(new THREE.Mesh(geoF, mats.letterFaceRed1960s));
+      gBand1960s.add(new THREE.Mesh(geoF, style.face));
 
       const geoB = new THREE.BufferGeometry();
       geoB.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3));
       geoB.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoB.setIndex(idxB);
       geoB.computeVertexNormals();
-      gBand1960s.add(new THREE.Mesh(geoB, mats.letterBoxRed1960s));
+      gBand1960s.add(new THREE.Mesh(geoB, style.box));
 
       const allRings = [outer, ...holes];
       for (let ri = 0; ri < allRings.length; ri++) {
@@ -865,8 +917,8 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
         geoS.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
         geoS.setIndex(sIdx);
         geoS.computeVertexNormals();
-        gBand1960s.add(new THREE.Mesh(geoS, mats.letterBoxRed1960s));
-        addTubePath(gBand1960s, rimPts, 0.015, mats.letterBoxRed1960s, true, 4, 1.0);
+        gBand1960s.add(new THREE.Mesh(geoS, style.box));
+        addTubePath(gBand1960s, rimPts, 0.015, style.box, true, 4, 1.0);
       }
     }
 
@@ -902,7 +954,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       if (evenPts.length < 3) continue;
       const nPts = evenPts.map(([x, y]) => planePt(-x, y, rNeon));
       const insOffset = rNeon - rFront;
-      addNeonTube(gBandNeon1960s, nPts, 0.022, letterRed1960s, true, 1.0, 2.0);
+      addNeonTube(gBandNeon1960s, nPts, 0.022, style.pair, true, 1.0, 2.0);
       // M-16: 1.5 m physical glass-tube segmentation & black blockout sleeves
       collectTubeSegmentation(nPts, 0.022, true, 1.5, bandSegList1960s);
       let acc = 0;
@@ -920,14 +972,13 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   }
 
   // 5. High-Fidelity 6th-Generation Morinaga Angel Mark Plaque (1951–1986)
-  function addAngelEmblem(thCenter, plaqueW) {
-    // Mount plaque proudly forward of overhang flange (R+0.150) & rim neon (R+0.172) to eliminate intersection (T2-03)
+  function addAngelEmblem(thCenter) {
+    // 縁の管（R+0.10まで）より前に出し、上下は帯からはみ出させる
     const rBack = R + 0.178;
     const rFront = R + 0.268;
     const rNeon = R + 0.298;
-    const plaqueH = H + 0.34;
-    const plaqueArcW = Math.max(plaqueW, plaqueH * 0.96);
-    const halfAngle = (plaqueArcW * 0.5) / rFront;
+    const plaqueH = ANGEL_H_1960S;
+    const halfAngle = (ANGEL_W_1960S * 0.5) / rFront;
 
     const plaqueGroup = buildCurvedPlaqueMeshes(
       thCenter, halfAngle, plaqueH, rBack, rFront,
@@ -985,37 +1036,30 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     }
   }
 
-  // 6. Authentic 1960s-1983 Equatorial Layout
-  const layout1960s = [
-    ['ANGEL', 1.38, 1.24, 1.00, 0.00],
-    ['森', 1.02, 1.02, 1.04, 0.00], ['永', 1.02, 1.02, 1.04, 0.00],
-    ['ミ', 0.45, 0.55, 0.46, 0.46], ['ル', 0.45, 0.55, 0.46, 0.00], ['ク', 0.45, 0.55, 0.46, -0.46],
-    ['キ', 1.02, 1.02, 1.02, 0.00], ['ャ', 0.84, 0.84, 0.86, 0.02], ['ラ', 0.96, 0.96, 1.02, 0.00],
-    ['メ', 0.96, 0.96, 1.02, 0.00], ['ル', 0.96, 0.96, 1.02, 0.00],
-    ['ANGEL', 1.38, 1.24, 1.00, 0.00],
-    ['森', 1.10, 1.08, 1.04, 0.00], ['永', 1.10, 1.08, 1.04, 0.00],
-    ['チ', 1.06, 1.04, 1.02, 0.00], ['ョ', 0.90, 0.88, 0.88, 0.02], ['コ', 1.04, 1.02, 1.02, 0.00],
-    ['レ', 1.04, 1.02, 1.02, 0.00], ['ー', 0.86, 0.88, 0.90, 0.00], ['ト', 1.02, 1.00, 1.02, 0.00],
-  ];
-
-  const totalW = layout1960s.reduce((s, it) => s + it[1], 0);
-  const circ = 2 * Math.PI * (R + 0.19);
-  const slotScale = (circ * 0.94) / totalW;
-  const gapRad = (circ * 0.06) / layout1960s.length / (R + 0.19);
-
-  let curTh = Math.PI * 1.02;
+  // 6. 写真から測った位置に、エンゼルの板2枚と文字を置く
+  addAngelEmblem(thCaramel(0));
+  addAngelEmblem(thChoco(0));
   let charIdx = 0;
-  for (const [ch, advWt, gwWt, hSc, yOff] of layout1960s) {
-    const charW = gwWt * slotScale * 0.92;
-    const charH = LETTER_H_1960S * hSc;
-    const dTh = (advWt * slotScale) / (R + 0.19) + gapRad;
-    const thC = curTh - dTh * 0.5;
-    if (ch === 'ANGEL') {
-      addAngelEmblem(thC, charW * 1.02);
-    } else if (GLYPH_PATHS[ch]) {
-      addRaisedRedLetter(GLYPH_PATHS[ch], thC, charW, charH, yOff, charIdx++);
+  for (const [letters, thOf, style] of [
+    [CARAMEL_LETTERS, thCaramel, whiteStyle],
+    [CHOCO_LETTERS, thChoco, redStyle],
+  ]) {
+    for (const [ch, rel, width, hScale, yOff] of letters) {
+      const glyph = GLYPH_PATHS[ch];
+      if (!glyph) continue;
+      // 字形の枠ではなく、実際の画の端から端までを写真の寸法に合わせる
+      let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+      for (const sh of glyph.shapes) {
+        for (const [x, y] of sh.outer) {
+          xMin = Math.min(xMin, x); xMax = Math.max(xMax, x);
+          yMin = Math.min(yMin, y); yMax = Math.max(yMax, y);
+        }
+      }
+      const spanY = ch === 'ー' ? 0.92 : (yMax - yMin);
+      addRaisedLetter(
+        glyph, thOf(rel), width / (xMax - xMin), (LETTER_H_1960S * hScale) / spanY, yOff, charIdx++, style
+      );
     }
-    curTh -= dTh;
   }
 
   buildTubeBlockoutInstances(gBandHW1960s, bandSegList1960s, mats);
@@ -1029,8 +1073,11 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     bandBoltList1960s,
     bandBootList1960s,
     bandGroundWhite,
+    bandGroundRed,
+    bandRimWhite1960s,
     bandRimRed1960s,
     letterRed1960s,
+    letterWhite1960s,
     angelRed1960s,
     angelFaceMat1960s,
   };
