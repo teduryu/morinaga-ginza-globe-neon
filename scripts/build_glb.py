@@ -181,9 +181,19 @@ class MeshBuilder:
 
     def add_tube_polyline(self, pts, radius, segs=6, closed=False):
         """Sweep a circular cross-section along a 3D polyline."""
-        pts = np.asarray(pts, dtype=np.float64)
-        if len(pts) < 2:
+        raw_pts = np.asarray(pts, dtype=np.float64)
+        if len(raw_pts) < 2:
             return
+        # T5-03: Deduplicate consecutive coincident points to prevent zero-length segments
+        clean = [raw_pts[0]]
+        for pt in raw_pts[1:]:
+            if np.linalg.norm(pt - clean[-1]) > 1e-5:
+                clean.append(pt)
+        if closed and len(clean) > 1 and np.linalg.norm(clean[-1] - clean[0]) <= 1e-5:
+            clean.pop()
+        if len(clean) < (3 if closed else 2):
+            return
+        pts = np.asarray(clean, dtype=np.float64)
         pts_ext = np.vstack([pts, pts[0:1]]) if closed else pts
         m = len(pts_ext)
         angles = np.linspace(0, 2 * math.pi, segs, endpoint=False)
@@ -192,7 +202,14 @@ class MeshBuilder:
         all_v, all_n = [], []
         prev_u = None
         for i in range(m):
-            if i == 0:
+            if closed and (i == 0 or i == m - 1):
+                t1 = pts[0] - pts[-1]
+                t2 = pts[1] - pts[0]
+                l1, l2 = np.linalg.norm(t1), np.linalg.norm(t2)
+                t = (t1 / max(l1, 1e-8)) + (t2 / max(l2, 1e-8))
+                if np.linalg.norm(t) < 1e-6:
+                    t = t2
+            elif i == 0:
                 t = pts_ext[1] - pts_ext[0]
             elif i == m - 1:
                 t = pts_ext[-1] - pts_ext[-2]
@@ -201,6 +218,8 @@ class MeshBuilder:
                 t2 = pts_ext[i + 1] - pts_ext[i]
                 l1, l2 = np.linalg.norm(t1), np.linalg.norm(t2)
                 t = (t1 / max(l1, 1e-8)) + (t2 / max(l2, 1e-8))
+                if np.linalg.norm(t) < 1e-6:
+                    t = t2
             tl = np.linalg.norm(t)
             t = np.array([0.0, 1.0, 0.0]) if tl < 1e-8 else t / tl
             if prev_u is None:
@@ -249,8 +268,11 @@ class MeshBuilder:
                 nj = (j + 1) % lon_s
                 a, b = i * lon_s + j, i * lon_s + nj
                 c, d = (i + 1) * lon_s + nj, (i + 1) * lon_s + j
-                tris.append((a, b, c))
-                tris.append((a, c, d))
+                # T5-04: Skip degenerate zero-area pole triangles at north (i==0) and south (i==lat_s-1) caps
+                if i > 0:
+                    tris.append((a, b, c))
+                if i < lat_s - 1:
+                    tris.append((a, c, d))
         self.add_mesh(verts, norms, tris)
 
     def add_disc_uv(self, center, normal_dir, radius, segs=32):
@@ -453,6 +475,41 @@ def triangulate_polygon_with_holes(outer, holes):
     return verts, tris
 
 
+def resample_polyline(pts, min_dist=0.036, closed=True):
+    """Filter micro-segments and sharp 180-deg hairpins that cause flipped/degenerate tube tris."""
+    arr = [np.asarray(pt, dtype=np.float64) for pt in pts]
+    if len(arr) < 2:
+        return arr
+    out = [arr[0]]
+    for pt in arr[1:]:
+        if np.linalg.norm(pt - out[-1]) >= min_dist:
+            out.append(pt)
+    if closed and len(out) > 2 and np.linalg.norm(out[-1] - out[0]) < min_dist:
+        out.pop()
+    # Iteratively collapse acute hairpin bends & sub-radius kinks that fold adjacent tube rings
+    if closed and len(out) >= 4:
+        for _ in range(4):
+            pruned = []
+            n = len(out)
+            changed = False
+            for i in range(n):
+                p_prev = out[(i - 1) % n]
+                p_curr = out[i]
+                p_next = out[(i + 1) % n]
+                v1 = p_curr - p_prev
+                v2 = p_next - p_curr
+                l1, l2 = np.linalg.norm(v1), np.linalg.norm(v2)
+                if l1 < min_dist * 0.5 or l2 < min_dist * 0.5 or (l1 > 1e-6 and l2 > 1e-6 and np.dot(v1 / l1, v2 / l2) < -0.45):
+                    changed = True
+                    continue
+                pruned.append(p_curr)
+            if len(pruned) >= 3:
+                out = pruned
+            if not changed or len(out) < 4:
+                break
+    return out
+
+
 def add_curved_channel_letter(b_box, b_face, b_neon, b_ceramic, b_metal, b_boot, b_wire,
                               glyph, theta_center, char_w, char_h, r_front, depth=0.22, y_offset=0.0):
     r_back = r_front - depth
@@ -478,7 +535,20 @@ def add_curved_channel_letter(b_box, b_face, b_neon, b_ceramic, b_metal, b_boot,
             b_face.add_mesh(vf, nf, [(a, c, b) for a, b, c in tris2d])
             b_box.add_mesh(vb, nb, [(a, b, c) for a, b, c in tris2d])
 
-        for ring_idx, ring in enumerate([outer] + holes):
+        # T5-02: Normalize 2D ring orientation (outer=CCW, hole=CW) so side_n = n_out x (p1f - p0f)
+        # points strictly outward from the solid letter body and matches quad CCW winding (dot = +1)
+        for ring_idx, raw_ring in enumerate([outer] + holes):
+            ring = list(raw_ring)
+            if len(ring) < 3:
+                continue
+            area2 = 0.0
+            for i in range(len(ring)):
+                ax, ay = ring[i]
+                bx, by = ring[(i + 1) % len(ring)]
+                area2 += ax * by - bx * ay
+            want_ccw = (ring_idx == 0)
+            if (area2 > 0.0) != want_ccw:
+                ring.reverse()
             n_r = len(ring)
             sv, sn, st, rim_pts = [], [], [], []
             for i in range(n_r):
@@ -489,22 +559,29 @@ def add_curved_channel_letter(b_box, b_face, b_neon, b_ceramic, b_metal, b_boot,
                 p0b = plane_pt(x0, y0, r_back)
                 p1b = plane_pt(x1, y1, r_back)
                 rim_pts.append(p0f)
-                side_n = np.cross(p1f - p0f, n_out)
+                edge_vec = p1f - p0f
+                if np.linalg.norm(edge_vec) < 1e-6:
+                    continue
+                side_n = np.cross(n_out, edge_vec)
                 sl = np.linalg.norm(side_n)
-                side_n = side_n / sl if sl > 1e-8 else n_out
-                if ring_idx > 0:
-                    side_n = -side_n
+                if sl < 1e-8:
+                    continue
+                side_n = side_n / sl
                 base = len(sv)
                 sv.extend([p0f, p1f, p1b, p0b])
                 sn.extend([side_n] * 4)
                 st.extend([(base, base + 1, base + 2), (base, base + 2, base + 3)])
             b_box.add_mesh(sv, sn, st)
-            b_box.add_tube_polyline(rim_pts, 0.018, segs=4, closed=True)
+            b_box.add_tube_polyline(resample_polyline(rim_pts, min_dist=0.04, closed=True), 0.018, segs=4, closed=True)
 
     for lp in glyph.get("neon_loops", []):
         if len(lp) < 3:
             continue
-        neon_pts = [plane_pt(x, y, r_neon) for x, y in lp]
+        raw_neon = [plane_pt(x, y, r_neon) for x, y in lp]
+        # T5-03: Resample neon_loops to remove sub-radius micro-segments and hairpin folds
+        neon_pts = resample_polyline(raw_neon, min_dist=0.055, closed=True)
+        if len(neon_pts) < 3:
+            continue
         b_neon.add_tube_polyline(neon_pts, 0.014, segs=6, closed=True)
         accum = 0.0
         for i in range(len(neon_pts)):
@@ -819,20 +896,21 @@ def build_scene(era="1953"):
     sr_brass = get_b("SlipRingPowerFeed", "brass_clip")
     sr_bolt = get_b("SlipRingPowerFeed", "bolt_galv")
 
-    Y_GEAR = SPHERE_CY - 0.65
+    # T5-05: Align Y_GEAR = 8.50 (SPHERE_CY - 1.25) with Web viewer & mesh 12-tooth pinion into 48-tooth ring valleys
+    Y_GEAR = 8.50
     R_GEAR, N_TEETH = 1.38, 48
     PIN_X, PIN_R = R_GEAR + 0.31, 0.21
 
-    sr_steel.add_cylinder_between([0, Y_GEAR - 0.50, 0], [0, Y_GEAR - 0.35, 0], 1.15, 1.15, segs=16, cap=True)
+    sr_steel.add_cylinder_between([0, 8.00, 0], [0, 8.15, 0], 1.10, 1.10, segs=16, cap=True)
     for ri in range(6):
-        yr = SPHERE_CY + 0.25 + ri * 0.17
+        yr = 8.75 + ri * 0.17
         sr_cer.add_cylinder_between([0, yr - 0.06, 0], [0, yr - 0.02, 0], 0.48, 0.48, segs=20, cap=True)
         sr_copper.add_cylinder_between([0, yr - 0.02, 0], [0, yr + 0.06, 0], 0.43, 0.43, segs=20, cap=True)
         for sgn in (-1, 1):
             sr_steel.add_box([sgn * 0.60, yr + 0.02, 0.0], [0.28, 0.055, 0.08])
             sr_brass.add_box([sgn * 0.47, yr + 0.02, 0.0], [0.09, 0.065, 0.07])
     for sgn in (-1, 1):
-        sr_steel.add_cylinder_between([sgn * 0.76, Y_GEAR + 0.20, 0.0], [sgn * 0.76, SPHERE_CY + 1.32, 0.0], 0.045, 0.045, segs=8, cap=True)
+        sr_steel.add_cylinder_between([sgn * 0.76, 8.13, 0.0], [sgn * 0.76, 9.83, 0.0], 0.045, 0.045, segs=8, cap=True)
 
     # Separate rotating DrivePinionGear node centered at [PIN_X, Y_GEAR, 0]
     node_transforms["DrivePinionGear"] = {"translation": [PIN_X, Y_GEAR, 0.0]}
@@ -841,11 +919,12 @@ def build_scene(era="1953"):
     pin_bolt = get_b("DrivePinionGear", "bolt_galv")
     pin_steel.add_cylinder_between([0.0, -0.08, 0.0], [0.0, 0.08, 0.0], PIN_R, PIN_R, segs=16, cap=True)
     for i in range(12):
-        a = i * 2 * math.pi / 12
+        # Half-pitch phase offset (+0.5) so pinion valleys interleave with ring-gear teeth at t=0
+        a = (i + 0.5) * 2 * math.pi / 12
         rot_p = np.array([[math.cos(a), 0, -math.sin(a)], [0, 1, 0], [math.sin(a), 0, math.cos(a)]])
         pin_brass.add_box([(PIN_R + 0.03) * math.cos(a), 0.0, (PIN_R + 0.03) * math.sin(a)], [0.08, 0.145, 0.055], rot=rot_p)
-    pin_bolt.add_cylinder_between([0.0, -0.50, 0.0], [0.0, 0.22, 0.0], 0.055, 0.055, segs=10, cap=True)
-    sr_motor.add_cylinder_between([PIN_X, Y_GEAR + 0.10, 0.0], [PIN_X, Y_GEAR + 0.58, 0.0], 0.18, 0.18, segs=12, cap=True)
+    pin_bolt.add_cylinder_between([0.0, -0.50, 0.0], [0.0, 0.20, 0.0], 0.055, 0.055, segs=10, cap=True)
+    sr_motor.add_cylinder_between([0.55, 7.74, -0.35], [0.55, 7.74, 0.35], 0.24, 0.24, segs=12, cap=True)
 
     # 48-Tooth Rotating Ring Gear + Spokes on EquatorialRotatingBand
     eb_steel = get_b("EquatorialRotatingBand", "steel_dark")
@@ -989,10 +1068,11 @@ def build_scene(era="1953"):
                 nL /= np.linalg.norm(nL); nM /= np.linalg.norm(nM); nR /= np.linalg.norm(nR)
                 verts_p.extend([pL, pM, pR])
                 norms_p.extend([nL, nM, nR])
+            # T5-01: Outward CCW winding matching +radial vertex normals (lon increases CW from +Y)
             for k in range(len(lat_steps) - 1):
                 r0, r1 = k * 3, (k + 1) * 3
-                tris_p.extend([(r0, r0 + 1, r1 + 1), (r0, r1 + 1, r1),
-                               (r0 + 1, r0 + 2, r1 + 2), (r0 + 1, r1 + 2, r1 + 1)])
+                tris_p.extend([(r0, r1 + 1, r0 + 1), (r0, r1, r1 + 1),
+                               (r0 + 1, r1 + 2, r0 + 2), (r0 + 1, r1 + 1, r1 + 2)])
             b_panel.add_mesh(verts_p, norms_p, tris_p)
 
             # Vertical dark spine rib along valley
@@ -1105,18 +1185,28 @@ def build_scene(era="1953"):
             eq_white_n.add_tube_polyline(wpts, 0.014, segs=5, closed=True)
             counts["neon_m"] += 2.0 * math.pi * (BAND_R_1960S + 0.02)
 
-        # 2x 6th-gen Angel Mark backlit plaques at theta = 0° and 180°
+        # 2x 6th-gen Angel Mark backlit plaques at theta = 0° and 180° (T5-08: solid housing + 4 drum standoffs)
         for ang_a in (0.0, math.pi):
             n_a = np.array([math.cos(ang_a), 0.0, math.sin(ang_a)])
-            c_a = n_a * (BAND_R_1960S + 0.24) + np.array([0.0, SPHERE_CY, 0.0])
+            c_back = n_a * (BAND_R_1960S + 0.178) + np.array([0.0, SPHERE_CY, 0.0])
+            c_a = n_a * (BAND_R_1960S + 0.258) + np.array([0.0, SPHERE_CY, 0.0])
+            # Solid cylindrical lightbox housing behind the backlit disc
+            eb_steel.add_cylinder_between(c_back, c_a - n_a * 0.004, 1.14, 1.14, segs=32, cap=True)
             eq_angel.add_disc_uv(c_a, n_a, 1.12, segs=32)
-            # 3D metallic bezel ring + outer crimson neon ring
+            # 3D metallic bezel ring + outer crimson neon ring + 4 radial drum standoffs
             R_a = basis_from_normal(n_a)
             u_a, v_a = R_a[:, 0], R_a[:, 1]
-            bez_pts = [c_a - n_a * 0.04 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.16 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
+            bez_pts = [c_a - n_a * 0.02 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.16 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
             eb_steel.add_tube_polyline(bez_pts, 0.045, segs=6, closed=True)
             halo_pts = [c_a + n_a * 0.03 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.10 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
             eq_neon_r.add_tube_polyline(halo_pts, 0.022, segs=6, closed=True)
+            for s_ang in (math.pi * 0.25, math.pi * 0.75, math.pi * 1.25, math.pi * 1.75):
+                off = (u_a * math.cos(s_ang) + v_a * math.sin(s_ang)) * 0.82
+                eb_steel.add_cylinder_between(
+                    n_a * (BAND_R_1960S - 0.06) + np.array([0.0, SPHERE_CY, 0.0]) + off,
+                    c_back + off,
+                    0.028, 0.028, segs=6, cap=True
+                )
             counts["neon_m"] += 2.0 * math.pi * 1.10
 
         # Red channel letters on front & back 140° arcs (clearing the 2 Angel plaques!)
@@ -1260,21 +1350,37 @@ def export_glb(nodes, materials, embedded_textures, node_transforms, out_path, e
         buffer_views.append(bv)
         return bv_idx
 
-    # Pack embedded PNG textures
+    # T5-08: Collect only materials & textures actually referenced by non-empty geometry
+    used_mat_set = set()
+    for mat_dict in nodes.values():
+        for mat_name, builder in mat_dict.items():
+            if builder.pos:
+                used_mat_set.add(mat_name)
+    mat_names = [name for name in materials.keys() if name in used_mat_set]
+    mat_idx_map = {name: i for i, name in enumerate(mat_names)}
+
+    used_tex_set = set()
+    for name in mat_names:
+        m = materials[name]
+        if "baseColorTexture" in m:
+            used_tex_set.add(m["baseColorTexture"])
+        if "emissiveTexture" in m:
+            used_tex_set.add(m["emissiveTexture"])
+
+    # Pack only referenced embedded PNG textures
     tex_name_to_idx = {}
     gltf_images = []
     gltf_textures = []
-    gltf_samplers = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    gltf_samplers = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}] if used_tex_set else []
     for tname, png_bytes in embedded_textures.items():
+        if tname not in used_tex_set:
+            continue
         bv_img = append_bytes(png_bytes)
         img_idx = len(gltf_images)
         gltf_images.append({"name": tname, "mimeType": "image/png", "bufferView": bv_img})
         tex_idx = len(gltf_textures)
         gltf_textures.append({"sampler": 0, "source": img_idx})
         tex_name_to_idx[tname] = tex_idx
-
-    mat_names = list(materials.keys())
-    mat_idx_map = {name: i for i, name in enumerate(mat_names)}
     gltf_materials = []
     for name in mat_names:
         m = materials[name]
@@ -1380,12 +1486,13 @@ def export_glb(nodes, materials, embedded_textures, node_transforms, out_path, e
     flash_target = "SphereFlasherAlt" if era == "1960s" else "StarMotifs"
     if flash_target in node_name_to_idx:
         f_times = np.array([0.0, 3.5, 7.0, 9.5, 12.0], dtype=np.float32)
+        # T5-09: Use exact zero scale [0,0,0] for STEP off keyframes to eliminate glowing-dot artifact at (0,0,0)
         if era == "1960s":
             # Phase 1-2 off, Phase 3-4 lit (amber alternate 12 stripes)
-            f_scales = np.array([[0.001, 0.001, 0.001], [0.001, 0.001, 0.001], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [0.001, 0.001, 0.001]], dtype=np.float32)
+            f_scales = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]], dtype=np.float32)
         else:
             # 1953 stars pulse across 12s cam cycle
-            f_scales = np.array([[1.0, 1.0, 1.0], [0.001, 0.001, 0.001], [1.0, 1.0, 1.0], [0.001, 0.001, 0.001], [1.0, 1.0, 1.0]], dtype=np.float32)
+            f_scales = np.array([[1.0, 1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], dtype=np.float32)
         acc_ft = len(accessors)
         accessors.append({"bufferView": append_bytes(f_times.tobytes()), "componentType": 5126, "count": len(f_times), "type": "SCALAR",
                           "min": [float(f_times.min())], "max": [float(f_times.max())]})
@@ -1462,19 +1569,37 @@ def render_verification_preview(nodes, materials, png_path, era="1953", node_tra
             col = m["emissive"] if is_neon else m["baseColor"][:3]
             samples.append((p_sub, col, 1.4 if is_neon else 0.5, 0.9 if is_neon else 0.45))
 
+    # T5-06: Depth-sorted painter's order & expanded frustum covering full 27.6m Fujikoshi Building + globe
     for ax, (title, az_deg, el_deg) in zip(axes, views):
         ax.set_facecolor("#0a0d16")
         az, el = math.radians(az_deg), math.radians(el_deg)
         ca, sa = math.cos(az), math.sin(az)
         ce, se = math.cos(el), math.sin(el)
+        xs, ys, depths, cols, szs = [], [], [], [], []
         for p_sub, col, sz, al in samples:
             x = p_sub[:, 0] * ca + p_sub[:, 2] * sa
             z = -p_sub[:, 0] * sa + p_sub[:, 2] * ca
             y = p_sub[:, 1] * ce - z * se
-            ax.scatter(x, y, s=sz, c=[col], alpha=al, linewidths=0)
+            depth = p_sub[:, 1] * se + z * ce
+            xs.append(x)
+            ys.append(y)
+            depths.append(depth)
+            rgba = np.empty((len(p_sub), 4), dtype=np.float32)
+            rgba[:, :3] = col
+            rgba[:, 3] = al
+            cols.append(rgba)
+            szs.append(np.full(len(p_sub), sz, dtype=np.float32))
+        if xs:
+            all_x = np.concatenate(xs)
+            all_y = np.concatenate(ys)
+            all_d = np.concatenate(depths)
+            all_c = np.vstack(cols)
+            all_s = np.concatenate(szs)
+            order = np.argsort(all_d)
+            ax.scatter(all_x[order], all_y[order], s=all_s[order], c=all_c[order], linewidths=0)
         ax.set_aspect("equal")
-        ax.set_xlim(-9.5, 9.5)
-        ax.set_ylim(-0.5, 21.5)
+        ax.set_xlim(-16.0, 18.0)
+        ax.set_ylim(-29.0, 22.0)
         ax.set_title(title, color="#f0f4ff", fontsize=10, pad=8)
         ax.tick_params(colors="#64748b", labelsize=8)
         for sp in ax.spines.values():

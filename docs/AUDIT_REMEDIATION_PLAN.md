@@ -17,7 +17,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `VERIFIED (PR #27)` |
 | **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `VERIFIED (PR #28)` |
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `VERIFIED (PR #29)` |
-| **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `OPEN` |
+| **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `VERIFIED (PR #30)` |
 | **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `OPEN` |
 | **#32** | Docs, ADRs, UI labels & final ledger audit | 0 | 2 | 1 | 4 | **7** | `OPEN` |
 | **Total** | | **4** | **27** | **28** | **27** | **86** | |
@@ -120,14 +120,14 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T5-01` | CRITICAL | `scripts/build_glb.py` | Reverse 1960s pleated globe shell winding (`shell_cream_60s` & `shell_teal_60s`, 2,304 tris) | `OPEN` |
-| `T5-02` | HIGH | `scripts/build_glb.py` | Fix channel-letter side & hole wall normal/winding inversions | `OPEN` |
-| `T5-03` | HIGH | `scripts/build_glb.py` | Resample `neon_loops` before `add_tube_polyline` to eliminate flipped/degenerate tris | `OPEN` |
-| `T5-05` | HIGH | `scripts/build_glb.py` | Fix pinion & 48-tooth ring-gear meshing and align `Y_GEAR=8.50` with Web | `OPEN` |
-| `T5-06` | HIGH | `scripts/build_glb.py` | Expand `render_verification_preview` frustum for full building & add depth sorting | `OPEN` |
-| `T5-04` | MEDIUM | `scripts/build_glb.py` | Eliminate zero-area pole triangles in `add_sphere` | `OPEN` |
-| `T5-08` | MEDIUM | `scripts/build_glb.py` | Strip unreferenced 1960s image/materials from 1953 GLB & improve Angel Mark geometry | `OPEN` |
-| `T5-09` | MEDIUM | `scripts/build_glb.py` | Fix `NeonFlasherCycle12s` `scale: [0.001]` glowing-dot artifact at `(0,0,0)` | `OPEN` |
+| `T5-01` | CRITICAL | `scripts/build_glb.py` | Reverse 1960s pleated globe shell winding (`shell_cream_60s` & `shell_teal_60s`, 2,304 tris) | `VERIFIED (PR #30)` |
+| `T5-02` | HIGH | `scripts/build_glb.py` | Fix channel-letter side & hole wall normal/winding inversions | `VERIFIED (PR #30)` |
+| `T5-03` | HIGH | `scripts/build_glb.py` | Resample `neon_loops` before `add_tube_polyline` to eliminate flipped/degenerate tris | `VERIFIED (PR #30)` |
+| `T5-05` | HIGH | `scripts/build_glb.py` | Fix pinion & 48-tooth ring-gear meshing and align `Y_GEAR=8.50` with Web | `VERIFIED (PR #30)` |
+| `T5-06` | HIGH | `scripts/build_glb.py` | Expand `render_verification_preview` frustum for full building & add depth sorting | `VERIFIED (PR #30)` |
+| `T5-04` | MEDIUM | `scripts/build_glb.py` | Eliminate zero-area pole triangles in `add_sphere` | `VERIFIED (PR #30)` |
+| `T5-08` | MEDIUM | `scripts/build_glb.py` | Strip unreferenced 1960s image/materials from 1953 GLB & improve Angel Mark geometry | `VERIFIED (PR #30)` |
+| `T5-09` | MEDIUM | `scripts/build_glb.py` | Fix `NeonFlasherCycle12s` `scale: [0.001]` glowing-dot artifact at `(0,0,0)` | `VERIFIED (PR #30)` |
 
 ### PR #31 — GLB Texture, Building & Mechanical Web Parity (4 items)
 
