@@ -11,9 +11,9 @@
 
 ## 進捗サマリー
 
-- **完了**: 27 / 28 (`M-01`〜`M-27` — Phase 0〜5 完了)
+- **完了**: 28 / 28 (`M-01`〜`M-28` — **Phase 0〜6 全項目完了**)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
-- **次フェーズ**: Phase 6（`M-28`：`scripts/build_glb.py` バグ修正・1960年代対応・UV/テクスチャ/ピニオン/点滅アニメ完全同期）
+- **状態**: 全6フェーズ・全28項目（`M-01`〜`M-28`）および `ADR-001`〜`ADR-003` 実装・回帰検証完了
 
 ## 全28項目レジャー (`M-01`〜`M-28`)
 
@@ -46,4 +46,4 @@
 | **M-25** | Phase 5 | PR #22 | `VERIFIED` | ADR-003に基づく銀座不二越ビル2世代切替（1953旧ビル／1960〜61年建替9階新ビル） | `src/builders/building.js`, `src/main.js` | 年代切替に連動して土台ビルの階数・外装意匠が切り替わる |
 | **M-26** | Phase 5 | PR #22 | `VERIFIED` | 屋上スラブ防水目地・ドレン・換気ダクト・高架水槽・ペントハウス扉・サビ垂れ/煤汚れ | `src/builders/building.js`, `src/core/materials.js` | 屋上スラブが単色箱でなくなり、昭和ビルの屋上設備と経年汚しが確認できる |
 | **M-27** | Phase 5 | PR #23 | `VERIFIED` | 銀座5丁目路面・周辺ビルシルエット（三愛/和光/ソニービル等）・雨夜濡れ反射モード | `src/builders/building.js`, `core/renderer.js`, `main.js`, `index.html` | `GridHelper` を置換し、雨夜プリセットで濡れ路面と屋上水たまりにネオンが反射する |
-| **M-28** | Phase 6 | PR #24 | `TODO` | `build_glb.py` バグ修正・1960年代対応・UV/テクスチャ/ピニオン/点滅アニメ完全同期 | `scripts/build_glb.py` | `--era 1953` / `--era 1960s` 双方の `.glb` と `--preview` がエラーなくWeb版と一致 |
+| **M-28** | Phase 6 | PR #24 | `VERIFIED` | `build_glb.py` バグ修正・1960年代対応・UV/テクスチャ/ピニオン/点滅アニメ完全同期 | `scripts/build_glb.py` | `--era 1953` / `--era 1960s` 双方の `.glb` と `--preview` がエラーなくWeb版と一致 |

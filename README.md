@@ -2,7 +2,7 @@
 
 1953年（昭和28年）4月〜1983年（昭和58年）にかけて東京・銀座5丁目（銀座不二越ビル屋上／現・アルマーニ銀座タワー跡地）にそびえ立っていた **「森永地球儀ネオン」** と、その土台となった地上8階の **「銀座不二越ビル」** を、当時の一次写真・記録映像・公式資料に基づいて考証・再現したインタラクティブ3Dビューアーおよび binary glTF 2.0 (`.glb`) 生成プロジェクトです。
 
-操作パネル（または `?era=1953|1960s`、`?env=night|dusk|day`、`?flash=cam|all|off`、`?preset=bldg|front|macro|...`）から **1953年初代（横山操デザイン）** と **1960年代〜1983年 改修版（日東広告工業デザイン・赤道白ネオン帯）** をリアルタイムに切り替え・比較できます。
+操作パネル（または `?era=1953|1960s`、`?env=night|rain|dusk|day`、`?flash=cam|all|off`、`?preset=bldg|front|macro|...`）から **1953年初代（横山操デザイン）** と **1960年代〜1983年 改修版（日東広告工業デザイン・赤道白ネオン帯）** をリアルタイムに切り替え・比較できます。
 
 - **ライブデモ (GitHub Pages)**: https://teduryu.github.io/morinaga-ginza-globe-neon/
 - **実物再現ロードマップ・台帳**: [docs/FIDELITY_PLAN.md](./docs/FIDELITY_PLAN.md)
@@ -73,7 +73,7 @@
 ```bash
 python3 -m http.server 8000
 # ブラウザで http://localhost:8000 を開く
-# クエリパラメータ: ?era=1953|1960s, ?env=night|dusk|day, ?flash=cam|all|off, ?preset=bldg|front|macro|..., ?t=<sec>, ?rot=0
+# クエリパラメータ: ?era=1953|1960s, ?env=night|rain|dusk|day, ?flash=cam|all|off, ?preset=bldg|front|macro|..., ?t=<sec>, ?rot=0
 ```
 
 変更後の回帰チェック（コンソールエラー0件・LOD境界・定点撮影）：
@@ -88,8 +88,13 @@ node scripts/verify_viewer.mjs --screenshots  # verify_out/ に定点PNGを保�
 Blender 等で読み込める単一バイナリ `.glb` を再生成できます。
 
 ```bash
-python3 scripts/build_glb.py
+# 1953年初代（デフォルト）
+python3 scripts/build_glb.py --era 1953 --preview verify_out/glb_preview_1953.png
 # -> dist/morinaga_ginza_globe_neon_1953.glb
+
+# 1960年代〜1983年 改修版（24条縦縞・赤道白帯・6代目エンゼルマークUV・9階新ビル）
+python3 scripts/build_glb.py --era 1960s --preview verify_out/glb_preview_1960s.png
+# -> dist/morinaga_ginza_globe_neon_1960s.glb
 ```
 
 ## 参考一次資料
