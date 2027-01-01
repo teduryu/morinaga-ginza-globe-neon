@@ -18,7 +18,7 @@ async function init() {
   const glyphPaths = await glyphResp.json();
 
   const pipeline = createRenderPipeline();
-  const { scene, camera, renderer, envMaps, lights, roofGrid } = pipeline;
+  const { scene, camera, renderer, envMaps, lights } = pipeline;
   const matSys = createMaterials();
   const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode, getPaletteMode } = matSys;
 
@@ -233,7 +233,8 @@ async function init() {
 
   function applyEnv(mode) {
     pipeline.setEnvMode(mode);
-    if (envMaps[mode]) scene.environment = envMaps[mode];
+    const envKey = (mode === 'rain') ? 'night' : mode;
+    if (envMaps[envKey]) scene.environment = envMaps[envKey];
     if (mode === 'night') {
       scene.background.setHex(0x050814);
       scene.fog.color.setHex(0x050814);
@@ -244,7 +245,16 @@ async function init() {
       lights.neonCoolBounce.intensity = 0.55;
       lights.neonWarmBounce.intensity = 0.45;
       renderer.toneMappingExposure = 1.02;
-      roofGrid.visible = true;
+    } else if (mode === 'rain') {
+      scene.background.setHex(0x040710);
+      scene.fog.color.setHex(0x050812);
+      lights.hemiLight.intensity = 0.22;
+      lights.sunLight.intensity = 0.24;
+      lights.sunLight.color.setHex(0x88a8e6);
+      lights.neonCoreLight.intensity = 1.12;
+      lights.neonCoolBounce.intensity = 0.70;
+      lights.neonWarmBounce.intensity = 0.60;
+      renderer.toneMappingExposure = 1.06;
     } else if (mode === 'dusk') {
       scene.background.setHex(0x1f1936);
       scene.fog.color.setHex(0x1f1936);
@@ -255,7 +265,6 @@ async function init() {
       lights.neonCoolBounce.intensity = 0.9;
       lights.neonWarmBounce.intensity = 0.85;
       renderer.toneMappingExposure = 1.15;
-      roofGrid.visible = true;
     } else {
       scene.background.setHex(0xd8e4f0);
       scene.fog.color.setHex(0xd8e4f0);
@@ -266,7 +275,6 @@ async function init() {
       lights.neonCoolBounce.intensity = 0.1;
       lights.neonWarmBounce.intensity = 0.1;
       renderer.toneMappingExposure = 1.05;
-      roofGrid.visible = true;
     }
     buildingCtrl.updateEnv(mode);
     document.querySelectorAll('.env-btn').forEach((b) => b.classList.toggle('active', b.dataset.env === mode));
@@ -376,7 +384,7 @@ async function init() {
   window.addEventListener('resize', () => pipeline.resize());
 
   const envParam = urlParams.get('env');
-  const initialEnv = (envParam === 'day' || envParam === 'dusk' || envParam === 'night') ? envParam : 'night';
+  const initialEnv = (envParam === 'day' || envParam === 'dusk' || envParam === 'night' || envParam === 'rain') ? envParam : 'night';
   const flashParam = urlParams.get('flash');
   if (flashParam === 'all' || flashParam === 'cam' || flashParam === 'off') {
     flasherCtrl.setMode(flashParam);
@@ -453,6 +461,7 @@ async function init() {
     const radius = camCtrl.update();
     flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null, radius);
     buildingCtrl.updateLOD(radius);
+    buildingCtrl.updateRain(dt, t);
     // Distance LOD for microscopic hardware & sub-centimeter seam bars to prevent far-view sparkle
     const hwCheckbox = document.getElementById('lyr-hw');
     const hwAllowed = !hwCheckbox || hwCheckbox.checked;
@@ -472,7 +481,7 @@ async function init() {
       if (!obj.isMesh || !obj.material) return;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       if (mat.blending === THREE.AdditiveBlending || mat.transparent) return;
-      if (cast) obj.castShadow = true;
+      if (cast && !obj.userData.noShadowCast) obj.castShadow = true;
       if (receive) obj.receiveShadow = true;
     });
   }
