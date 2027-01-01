@@ -20,7 +20,11 @@ async function init() {
   const pipeline = createRenderPipeline();
   const { scene, camera, renderer, envMaps, lights } = pipeline;
   const matSys = createMaterials();
-  const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode, getPaletteMode } = matSys;
+  const { mats, applyWeathering, makeNeonMaterial, applyPaletteMode: setMaterialPalette, getPaletteMode } = matSys;
+  function applyPaletteMode(mode) {
+    setMaterialPalette(mode);
+    document.querySelectorAll('.palette-btn').forEach((b) => b.classList.toggle('active', b.dataset.palette === mode));
+  }
 
   // Shared scene layer groups (building, lower truss, maintenance, rotor hub, shared hardware)
   const gRoot = new THREE.Group();
@@ -248,8 +252,8 @@ async function init() {
 
   function applyEnv(mode) {
     pipeline.setEnvMode(mode);
-    const envKey = (mode === 'rain') ? 'night' : mode;
-    if (envMaps[envKey]) scene.environment = envMaps[envKey];
+    if (envMaps[mode]) scene.environment = envMaps[mode];
+    else if (envMaps.night) scene.environment = envMaps.night;
     if (mode === 'night') {
       scene.background.setHex(0x050814);
       scene.fog.color.setHex(0x050814);
