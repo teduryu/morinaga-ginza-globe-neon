@@ -18,7 +18,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `VERIFIED (PR #28)` |
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `VERIFIED (PR #29)` |
 | **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `VERIFIED (PR #30)` |
-| **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `OPEN` |
+| **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `VERIFIED (PR #31)` |
 | **#32** | Docs, ADRs, UI labels & final ledger audit | 0 | 2 | 1 | 4 | **7** | `OPEN` |
 | **Total** | | **4** | **27** | **28** | **27** | **86** | |
 
@@ -133,10 +133,10 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T5-07` | HIGH | `scripts/build_glb.py` | Render actual Kanji fascia/sign textures on front face only & set `bldg_roof` UV 3×3 | `OPEN` |
-| `T5-10` | HIGH | `scripts/build_glb.py` | Add side/rear windows, fire escape, parapets/arch caps & Ginza streetscape to GLB | `OPEN` |
-| `T5-11` | HIGH | `scripts/build_glb.py` | Add 24 roller bogies, 8 upper spokes, weatherproof covers, 1.5 m blockouts, 1960s insulators & GTO cables | `OPEN` |
-| `T5-12` | HIGH | `scripts/build_glb.py` | Sync coordinates/materials with Web (`r_neon`, `r_tiers`/`y_tiers`, 7-color 1953 grid, `lat_lim=65`, drum radius, Angel, pleats, shack pos) | `OPEN` |
+| `T5-07` | HIGH | `scripts/build_glb.py` | Render actual Kanji fascia/sign textures on front face only & set `bldg_roof` UV 3×3 | `VERIFIED (PR #31)` |
+| `T5-10` | HIGH | `scripts/build_glb.py` | Add side/rear windows, fire escape, parapets/arch caps & Ginza streetscape to GLB | `VERIFIED (PR #31)` |
+| `T5-11` | HIGH | `scripts/build_glb.py` | Add 24 roller bogies, 8 upper spokes, weatherproof covers, 1.5 m blockouts, 1960s insulators & GTO cables | `VERIFIED (PR #31)` |
+| `T5-12` | HIGH | `scripts/build_glb.py` | Sync coordinates/materials with Web (`r_neon`, `r_tiers`/`y_tiers`, 7-color 1953 grid, `lat_lim=65`, drum radius, Angel, pleats, shack pos) | `VERIFIED (PR #31)` |
 
 ### PR #32 — Docs, ADRs, UI Labels & Final Ledger Audit (7 items)
 
