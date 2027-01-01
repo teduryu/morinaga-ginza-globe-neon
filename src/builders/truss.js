@@ -284,18 +284,18 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const a = (i * Math.PI * 2) / 8;
     const ca = Math.cos(a), sa = Math.sin(a);
     const pHub = new THREE.Vector3(0.55 * ca, 9.90, 0.55 * sa);
-    const pRim = new THREE.Vector3(5.85 * ca, 10.10, 5.85 * sa);
+    const pRim = new THREE.Vector3((SPHERE_R + 0.40) * ca, SPHERE_CY + 0.95, (SPHERE_R + 0.40) * sa);
     const pKing = new THREE.Vector3(0.55 * ca, 10.45, 0.55 * sa);
     const pMid = new THREE.Vector3(3.20 * ca, 10.00, 3.20 * sa);
     addAngleBeamBetween(gBand, pHub, pRim, 0.09, 0.014, mats.steelDark);
     addAngleBeamBetween(gBand, pKing, pMid, 0.07, 0.011, mats.steelDark);
-    addAngleBeamBetween(gBand, pMid, new THREE.Vector3(6.32 * ca, 10.35, 6.32 * sa), 0.07, 0.011, mats.steelDark);
+    addAngleBeamBetween(gBand, pMid, new THREE.Vector3((SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa), 0.07, 0.011, mats.steelDark);
   }
 
   // 24 Flanged Guide-Roller Trolley Bogies (12 upper at +11.5 deg + 12 lower at -11.5 deg)
   for (const sgn of [-1, 1]) {
     const yRol = SPHERE_CY + sgn * 1.24;
-    const rRol = 6.26;
+    const rRol = SPHERE_R + 0.80;
     for (let i = 0; i < 12; i++) {
       const a = ((i + 0.5) * Math.PI * 2) / 12;
       const ca = Math.cos(a), sa = Math.sin(a);
@@ -519,14 +519,15 @@ export function buildLowerTrussAndMaintenance(ctx) {
     addAngleBeamBetween(gMaint, new THREE.Vector3(0.22 * ca, 6.65, 0.22 * sa), new THREE.Vector3(3.80 * ca, 7.90, 3.80 * sa), 0.09, 0.013, mats.steelDark);
   }
 
-  // 3) North polar crown inspection deck (y = 14.00 m, r = 0.45 to 1.35 m)
-  addAnnularCatwalk(gMaint, 14.00, 0.45, 1.35, 20, 10, false);
+  // 3) North polar crown inspection deck (parametric below north pole)
+  const yNorthDeck = SPHERE_CY + SPHERE_R - 0.60;
+  addAnnularCatwalk(gMaint, yNorthDeck, 0.45, 1.35, 20, 10, false);
 
   // 4) Safety-caged vertical access ladders: roof -> lower deck -> equatorial deck -> north polar deck
   const ladA = THREE.MathUtils.degToRad(15);
   addCagedVerticalLadder(gMaint, 3.55 * Math.cos(ladA), 3.55 * Math.sin(ladA), ladA, 0.0, 4.75, 2.20);
   const mastLadA = THREE.MathUtils.degToRad(195);
-  addCagedVerticalLadder(gMaint, 0.42 * Math.cos(mastLadA), 0.42 * Math.sin(mastLadA), mastLadA, 2.75, 14.00, 3.55);
+  addCagedVerticalLadder(gMaint, 0.42 * Math.cos(mastLadA), 0.42 * Math.sin(mastLadA), mastLadA, 2.75, yNorthDeck, 3.55);
 
   // 5) Exterior Spherical Rolling Inspection Ladder (1953 smooth shell only; avoids clipping 1960s pleats)
   const rollTarget = gMaint1953 || gMaint;
@@ -608,10 +609,10 @@ export function buildLowerTrussAndMaintenance(ctx) {
   // 7) Primary Steel Conduit Rings & Waterproof Pull Boxes (ジョイントボックス) + Copper Ground Down-Conductor
   const conduitRings = [
     { y: 2.55, r: 2.48, nBoxes: 8 },
-    { y: 9.15, r: 5.32, nBoxes: 12 },
+    { y: SPHERE_CY, r: SPHERE_R - 0.14, nBoxes: 12 },
     { y: SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
-    { y: 15.18, r: 1.58, nBoxes: 4 },
+    { y: SPHERE_CY + SPHERE_R + 0.56, r: 1.58, nBoxes: 4 },
   ];
   conduitRings.forEach((cr) => {
     const pts = [];
@@ -726,11 +727,11 @@ export function buildLowerTrussAndMaintenance(ctx) {
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI * 2) / 24;
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-    for (const ty of [9.26, 9.64]) {
+    for (const ty of [SPHERE_CY + 0.11, SPHERE_CY + 0.49]) {
       for (const s of [-0.17, 0.17]) {
         txSpecs.push({
-          pos: new THREE.Vector3(5.42 * Math.cos(a), ty, 5.42 * Math.sin(a)).addScaledVector(tVec, s),
-          yaw: -a, angle: a, sOff: s, conduitY: 9.15, conduitR: 5.32,
+          pos: new THREE.Vector3((SPHERE_R - 0.04) * Math.cos(a), ty, (SPHERE_R - 0.04) * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: SPHERE_CY, conduitR: SPHERE_R - 0.14,
         });
       }
     }
