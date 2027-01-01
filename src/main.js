@@ -95,7 +95,7 @@ async function init() {
     instBolts: sharedBolts,
     instBoots: sharedBoots,
   };
-  const { gPinion, trussRivetCount, sphereRivetCount1953 } = buildLowerTrussAndMaintenance(sharedCtx);
+  const { gPinion, gWeatherCovers, trussRivetCount, sphereRivetCount1953 } = buildLowerTrussAndMaintenance(sharedCtx);
   const buildingCtrl = buildFujikoshiBuilding(sharedCtx);
   buildHardwareInstances(gHWShared, sharedInsulators, sharedBolts, sharedBoots, mats);
 
@@ -107,7 +107,7 @@ async function init() {
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
     instInsulators, instBolts, instBoots,
   };
-  const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx1953);
+  const { spireWhite, spireYellow, gAvLight1953 } = buildGlobeAndSpire(ctx1953);
   const {
     gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
     letterWhite, letterYellow,
@@ -126,7 +126,7 @@ async function init() {
     stripeBrightGroups, stripeDarkGroups,
     instInsulators1960s, instBolts1960s, instBoots1960s,
   };
-  const { crownRed, crownWhite } = buildGlobe1960s(ctx1960s);
+  const { crownRed, crownWhite, gAvLight1960s } = buildGlobe1960s(ctx1960s);
   const {
     gBandNeon1960s, gBandWhiteRows1960s, gBandDetail1960s, gBandHW1960s, bandInsList1960s, bandBoltList1960s, bandBootList1960s,
     bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s, angelFaceMat1960s,
@@ -348,6 +348,12 @@ async function init() {
       gBandHW1960s.visible = v;
     }],
     ['lyr-maint', () => { const v = document.getElementById('lyr-maint').checked; gMaint.visible = v; gMaint1953.visible = v; }],
+    ['lyr-covers', () => { gWeatherCovers.visible = document.getElementById('lyr-covers').checked; }],
+    ['lyr-avlight', () => {
+      const v = document.getElementById('lyr-avlight').checked;
+      gAvLight1953.visible = v;
+      gAvLight1960s.visible = v;
+    }],
     ['lyr-wire', () => {
       const w = document.getElementById('lyr-wire').checked;
       Object.values(mats).forEach((m) => { if ('wireframe' in m) m.wireframe = w; });

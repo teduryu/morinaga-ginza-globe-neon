@@ -1,5 +1,5 @@
 import { SPHERE_R, SPHERE_CY, N_STRIPES_1960S, NEON_PALETTE } from '../constants.js';
-import { spherePt, addCylinderBetween, addTubePath } from '../core/geometry.js';
+import { spherePt, addCylinderBetween, addTubePath, addAviationObstructionLight } from '../core/geometry.js';
 
 /**
  * Helper to merge an array of BufferGeometries (position + normal + index) into one.
@@ -389,5 +389,7 @@ export function buildGlobe1960s(ctx) {
     }
   }
 
-  return { crownRed, crownWhite };
+  const gAvLight1960s = addAviationObstructionLight(gSpire1960s, yBase + 2.85, mats);
+
+  return { crownRed, crownWhite, gAvLight1960s };
 }

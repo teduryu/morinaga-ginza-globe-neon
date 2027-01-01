@@ -645,12 +645,22 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   // Dark upper & lower overhang flanges
   for (const sgn of [-1, 1]) {
     const yEdge = SPHERE_CY + sgn * (halfH + 0.035);
-    const flange = new THREE.Mesh(
-      new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.09, 72, 1, false),
+    // Annular overhang flange (open center so interior slip-ring & ring gear remain visible)
+    const flangeOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.09, 72, 1, true),
       mats.bandFlangeDark1960s
     );
-    flange.position.set(0, yEdge, 0);
-    gBand1960s.add(flange);
+    flangeOuter.position.set(0, yEdge, 0);
+    gBand1960s.add(flangeOuter);
+    for (const dy of [-0.045, 0.045]) {
+      const capRing = new THREE.Mesh(
+        new THREE.RingGeometry(rInnerDrum, R + 0.15, 72),
+        mats.bandFlangeDark1960s
+      );
+      capRing.rotation.x = dy > 0 ? -Math.PI / 2 : Math.PI / 2;
+      capRing.position.set(0, yEdge + dy, 0);
+      gBand1960s.add(capRing);
+    }
 
     const soffit = new THREE.Mesh(
       new THREE.CylinderGeometry(

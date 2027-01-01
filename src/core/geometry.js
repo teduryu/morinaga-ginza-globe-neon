@@ -258,6 +258,80 @@ export function buildTubeBlockoutInstances(parent, segList, mats) {
   parent.add(imSleeve, imCollar);
 }
 
+
+/**
+ * M-21: Builds an optional marine-grade red Fresnel aviation obstruction lantern
+ * ("航空障害灯", off by default since Morinaga tower height ~42.4 m < 60 m statutory rule).
+ */
+export function addAviationObstructionLight(parent, yTip, mats) {
+  const grp = new THREE.Group();
+  grp.position.set(0, yTip, 0);
+  grp.visible = false;
+
+  // Cast-metal mounting collar & flanged junction base
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.08, 12), mats.steelDark);
+  base.position.y = 0.04;
+  grp.add(base);
+
+  // Red Fresnel ribbed glass globe
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd81212,
+    emissive: 0xff1a1a,
+    emissiveIntensity: 2.2,
+    roughness: 0.16,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.11, 14), glassMat);
+  dome.position.y = 0.135;
+  grp.add(dome);
+  const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), glassMat);
+  capDome.position.y = 0.19;
+  grp.add(capDome);
+
+  // Fresnel horizontal lens ribs
+  for (const ry of [0.10, 0.135, 0.17]) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.061, 0.005, 5, 14), glassMat);
+    rib.rotation.x = Math.PI / 2;
+    rib.position.y = ry;
+    grp.add(rib);
+  }
+
+  // Soft red obstruction glow halo
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0xff241a,
+    transparent: true,
+    opacity: 0.38,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), haloMat);
+  halo.position.y = 0.15;
+  halo.userData.isGlow = true;
+  grp.add(halo);
+
+  // Stainless wire guard cage (4 vertical ribs + top ring)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    addCylinderBetween(
+      grp,
+      new THREE.Vector3(0.072 * Math.cos(a), 0.07, 0.072 * Math.sin(a)),
+      new THREE.Vector3(0.062 * Math.cos(a), 0.24, 0.062 * Math.sin(a)),
+      0.004, 0.004, mats.bolt, 4
+    );
+  }
+  const guardTop = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.0045, 5, 14), mats.bolt);
+  guardTop.rotation.x = Math.PI / 2;
+  guardTop.position.y = 0.24;
+  grp.add(guardTop);
+
+  parent.add(grp);
+  return grp;
+}
+
 export {
   spherePt,
   addCylinderBetween,
