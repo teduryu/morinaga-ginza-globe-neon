@@ -67,7 +67,7 @@ export function buildGlobe1960s(ctx) {
     gSphere1960s, gShell1960s, gSpire1960s, gNeon1960s,
     mats, makeNeonMaterial, addNeonTube, addMeters1960s,
     stripeBrightGroups, stripeDarkGroups,
-    instBolts1960s,
+    instInsulators1960s, instBolts1960s, instBoots1960s,
   } = ctx;
 
   const N = N_STRIPES_1960S; // 24 stripes around full circumference (15 deg pitch)
@@ -135,12 +135,15 @@ export function buildGlobe1960s(ctx) {
     halfRungLats.push(lat);
   }
 
+  const sphereCenter = new THREE.Vector3(0, SPHERE_CY, 0);
+
   function buildSymmetricStripeRungs({
     lonLeft, lonMid, lonRight, radialOffset, coreRadius, glowRadius, pair,
   }) {
     const coreGeos = [];
     const glowGeos = [];
-    for (const absLat of halfRungLats) {
+    for (let rIdx = 0; rIdx < halfRungLats.length; rIdx++) {
+      const absLat = halfRungLats[rIdx];
       for (const sgn of [1, -1]) {
         const lat = sgn * absLat;
         const pL = pleatedPt(lat, lonLeft, radialOffset);
@@ -151,6 +154,38 @@ export function buildGlobe1960s(ctx) {
         coreGeos.push(makeSegmentCylinderGeo(pM, pR, coreRadius, 5));
         glowGeos.push(makeSegmentCylinderGeo(pL, pM, glowRadius, 5));
         glowGeos.push(makeSegmentCylinderGeo(pM, pR, glowRadius, 5));
+
+        // M-13: 3-shed porcelain insulators supporting every horizontal neon rung
+        if (instInsulators1960s) {
+          const pMSurf = pleatedPt(lat, lonMid, 0);
+          const nM = pMSurf.clone().sub(sphereCenter).normalize();
+          instInsulators1960s.push({ pos: pMSurf, normal: nM, height: radialOffset });
+
+          // Additional left/right wing insulators on wider equatorial/mid-latitude rungs (every 2nd rung)
+          if (rIdx % 2 === 0 && absLat < 56) {
+            const pLSurf = pleatedPt(lat, lonLeft, 0);
+            const pRSurf = pleatedPt(lat, lonRight, 0);
+            instInsulators1960s.push({
+              pos: pLSurf,
+              normal: pLSurf.clone().sub(sphereCenter).normalize(),
+              height: radialOffset,
+            });
+            instInsulators1960s.push({
+              pos: pRSurf,
+              normal: pRSurf.clone().sub(sphereCenter).normalize(),
+              height: radialOffset,
+            });
+          }
+        }
+
+        // M-13: Paired double-back electrode boots at serpentine tube returns (every 6th rung)
+        if (instBoots1960s && rIdx % 6 === 0) {
+          const useLeft = ((rIdx / 6) % 2 === 0);
+          const pEnd = useLeft ? pL : pR;
+          const nEnd = pEnd.clone().sub(sphereCenter).normalize();
+          const tEnd = (useLeft ? pM.clone().sub(pL) : pM.clone().sub(pR)).normalize();
+          instBoots1960s.push({ pos: pEnd, normal: nEnd, tangent: tEnd });
+        }
       }
     }
     const coreMesh = new THREE.Mesh(mergeSimpleGeometries(coreGeos), pair.core);
@@ -293,10 +328,29 @@ export function buildGlobe1960s(ctx) {
 
     // Alternating crimson-red and bright-white crown neon prongs + beacon tips (1966 8mm footage)
     const np = (i % 2 === 0) ? crownRed : crownWhite;
-    addNeonTube(gNeon1960s, [
-      new THREE.Vector3((rOuterRing + 0.05) * ca, yCrownBot + 0.04, (rOuterRing + 0.05) * sa),
-      new THREE.Vector3((rOuterRing + 0.05) * ca, pOutTop.y + 0.02, (rOuterRing + 0.05) * sa),
-    ], 0.018, np, false, 1.0, 2.2);
+    const pNeonBot = new THREE.Vector3((rOuterRing + 0.05) * ca, yCrownBot + 0.04, (rOuterRing + 0.05) * sa);
+    const pNeonTop = new THREE.Vector3((rOuterRing + 0.05) * ca, pOutTop.y + 0.02, (rOuterRing + 0.05) * sa);
+    addNeonTube(gNeon1960s, [pNeonBot, pNeonTop], 0.018, np, false, 1.0, 2.2);
+
+    // M-14: Insulators & electrode boots on each 1960s crown vertical neon prong
+    const nCrownOut = new THREE.Vector3(ca, 0, sa);
+    if (instInsulators1960s) {
+      for (const u of [0.18, 0.52, 0.86]) {
+        const yI = pNeonBot.y + (pNeonTop.y - pNeonBot.y) * u;
+        instInsulators1960s.push({
+          pos: new THREE.Vector3((rOuterRing + 0.015) * ca, yI, (rOuterRing + 0.015) * sa),
+          normal: nCrownOut.clone(),
+          height: 0.036,
+        });
+      }
+    }
+    if (instBoots1960s) {
+      instBoots1960s.push({
+        pos: pNeonBot.clone().add(new THREE.Vector3(0, 0.03, 0)),
+        normal: nCrownOut.clone(),
+        tangent: new THREE.Vector3(0, 1, 0),
+      });
+    }
 
     const tipBulb = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), np.core);
     tipBulb.position.copy(pOutTop).add(new THREE.Vector3(0, 0.06, 0));
@@ -313,6 +367,27 @@ export function buildGlobe1960s(ctx) {
     cRingPts.push(new THREE.Vector3((rOuterRing + 0.04) * Math.cos(a), yCrownBot + 0.18, (rOuterRing + 0.04) * Math.sin(a)));
   }
   addNeonTube(gNeon1960s, cRingPts, 0.018, crownWhite, true, 1.0, 2.1);
+
+  // M-14: Insulators & electrode boots on the 1960s crown base neon ring
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI * 2) / 16;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const nOut = new THREE.Vector3(ca, 0, sa);
+    if (instInsulators1960s) {
+      instInsulators1960s.push({
+        pos: new THREE.Vector3((rOuterRing * 0.88 + 0.015) * ca, yCrownBot + 0.18, (rOuterRing * 0.88 + 0.015) * sa),
+        normal: nOut,
+        height: (rOuterRing + 0.04) - (rOuterRing * 0.88 + 0.015),
+      });
+    }
+    if (instBoots1960s && i % 4 === 0) {
+      instBoots1960s.push({
+        pos: new THREE.Vector3((rOuterRing + 0.04) * ca, yCrownBot + 0.18, (rOuterRing + 0.04) * sa),
+        normal: nOut,
+        tangent: new THREE.Vector3(-sa, 0, ca),
+      });
+    }
+  }
 
   return { crownRed, crownWhite };
 }

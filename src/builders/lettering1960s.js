@@ -28,10 +28,23 @@ function buildSixthGenAngelTexture() {
   ctx.fillStyle = WHITE;
   ctx.fillRect(0, 0, size, size);
 
+  // M-15: Subtle horizontal fluorescent-tube internal backlight banding (6 tubes behind acrylic diffuser)
+  const tubeCount = 6;
+  for (let t = 0; t < tubeCount; t++) {
+    const ty = ((t + 0.5) / tubeCount) * size;
+    const bandH = size / tubeCount;
+    const tGrad = ctx.createLinearGradient(0, ty - bandH * 0.55, 0, ty + bandH * 0.55);
+    tGrad.addColorStop(0.0, 'rgba(195,210,224,0.11)');
+    tGrad.addColorStop(0.5, 'rgba(255,255,248,0.08)');
+    tGrad.addColorStop(1.0, 'rgba(195,210,224,0.11)');
+    ctx.fillStyle = tGrad;
+    ctx.fillRect(0, ty - bandH * 0.55, size, bandH * 1.1);
+  }
+
   const bgGrad = ctx.createRadialGradient(512, 512, 120, 512, 512, 560);
   bgGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
-  bgGrad.addColorStop(0.82, 'rgba(220,232,242,0.08)');
-  bgGrad.addColorStop(1.0, 'rgba(180,192,204,0.22)');
+  bgGrad.addColorStop(0.76, 'rgba(220,232,242,0.09)');
+  bgGrad.addColorStop(1.0, 'rgba(162,178,194,0.28)');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, size, size);
 
@@ -393,7 +406,7 @@ function buildSixthGenAngelTexture() {
  * Builds a smoothly curved cylindrical shield/plaque mesh conforming to the
  * equatorial drum curvature, with outward-facing front UVs (left-to-right).
  */
-function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, frontMat, sideMat) {
+function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, frontMat, sideMat, bezelMat, gasketMat, boltList) {
   const group = new THREE.Group();
   const segU = 20;
   const segV = 12;
@@ -458,6 +471,88 @@ function buildCurvedPlaqueMeshes(thCenter, halfAngle, plaqueH, rBack, rFront, fr
   geoS.setIndex(idxS);
   geoS.computeVertexNormals();
   group.add(new THREE.Mesh(geoS, sideMat));
+
+  // M-15: 3D curved perimeter metallic bezel frame & inner rubber weather-gasket
+  if (bezelMat && gasketMat) {
+    const rBezel = rFront + 0.024;
+    const rGasket = rFront + 0.012;
+    const bH = 0.072; // bezel border height (m)
+    const bAng = bH / rFront; // bezel border angular width (rad)
+    const gH = 0.018;
+    const gAng = gH / rFront;
+    const yTop = yBot + plaqueH;
+
+    const addCurvedStrip = (mat, thA, thB, yA, yB, rIn, rOut, uSteps, vSteps) => {
+      const p = [], idx = [];
+      const pushQ = (a, b, c, d) => {
+        const base = p.length / 3;
+        p.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, d.x, d.y, d.z);
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
+      for (let iu = 0; iu < uSteps; iu++) {
+        const t0 = thA + (thB - thA) * (iu / uSteps);
+        const t1 = thA + (thB - thA) * ((iu + 1) / uSteps);
+        for (let iv = 0; iv < vSteps; iv++) {
+          const ya0 = yA + (yB - yA) * (iv / vSteps);
+          const ya1 = yA + (yB - yA) * ((iv + 1) / vSteps);
+          // Front face
+          pushQ(cylPt(rOut, t0, ya0), cylPt(rOut, t1, ya0), cylPt(rOut, t1, ya1), cylPt(rOut, t0, ya1));
+        }
+        // Top & bottom return edges
+        pushQ(cylPt(rOut, t0, yB), cylPt(rOut, t1, yB), cylPt(rIn, t1, yB), cylPt(rIn, t0, yB));
+        pushQ(cylPt(rIn, t0, yA), cylPt(rIn, t1, yA), cylPt(rOut, t1, yA), cylPt(rOut, t0, yA));
+      }
+      // Left & right return edges
+      for (let iv = 0; iv < vSteps; iv++) {
+        const ya0 = yA + (yB - yA) * (iv / vSteps);
+        const ya1 = yA + (yB - yA) * ((iv + 1) / vSteps);
+        pushQ(cylPt(rIn, thA, ya0), cylPt(rOut, thA, ya0), cylPt(rOut, thA, ya1), cylPt(rIn, thA, ya1));
+        pushQ(cylPt(rOut, thB, ya0), cylPt(rIn, thB, ya0), cylPt(rIn, thB, ya1), cylPt(rOut, thB, ya1));
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      group.add(new THREE.Mesh(g, mat));
+    };
+
+    const thL = thCenter + halfAngle;
+    const thR = thCenter - halfAngle;
+    // Outer metallic bezel (top, bottom, left, right)
+    addCurvedStrip(bezelMat, thL, thR, yTop - bH, yTop + 0.014, rFront, rBezel, segU, 1);
+    addCurvedStrip(bezelMat, thL, thR, yBot - 0.014, yBot + bH, rFront, rBezel, segU, 1);
+    addCurvedStrip(bezelMat, thL + 0.003, thL - bAng, yBot + bH, yTop - bH, rFront, rBezel, 2, segV);
+    addCurvedStrip(bezelMat, thR + bAng, thR - 0.003, yBot + bH, yTop - bH, rFront, rBezel, 2, segV);
+
+    // Inner dark weather-gasket lip tucked along the bezel inside edge
+    addCurvedStrip(gasketMat, thL - bAng, thR + bAng, yTop - bH - gH, yTop - bH, rFront, rGasket, segU, 1);
+    addCurvedStrip(gasketMat, thL - bAng, thR + bAng, yBot + bH, yBot + bH + gH, rFront, rGasket, segU, 1);
+    addCurvedStrip(gasketMat, thL - bAng, thL - bAng - gAng, yBot + bH + gH, yTop - bH - gH, rFront, rGasket, 1, segV);
+    addCurvedStrip(gasketMat, thR + bAng + gAng, thR + bAng, yBot + bH + gH, yTop - bH - gH, rFront, rGasket, 1, segV);
+
+    // Perimeter bezel mounting bolts
+    if (boltList) {
+      const pushBolt = (th, y) => {
+        boltList.push({
+          pos: new THREE.Vector3(rBezel * Math.cos(th), y, rBezel * Math.sin(th)),
+          normal: new THREE.Vector3(Math.cos(th), 0, Math.sin(th)),
+          scale: 0.95,
+        });
+      };
+      const nTop = 7;
+      for (let i = 0; i < nTop; i++) {
+        const th = thL - bAng * 0.5 - (i / (nTop - 1)) * (halfAngle * 2 - bAng);
+        pushBolt(th, yTop - bH * 0.45);
+        pushBolt(th, yBot + bH * 0.45);
+      }
+      const nSide = 6;
+      for (let i = 1; i < nSide - 1; i++) {
+        const y = yBot + bH * 0.45 + (i / (nSide - 1)) * (plaqueH - bH * 0.9);
+        pushBolt(thL - bAng * 0.45, y);
+        pushBolt(thR + bAng * 0.45, y);
+      }
+    }
+  }
 
   return group;
 }
@@ -583,6 +678,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
 
   // 3. Dense 11-row horizontal white neon tubing wrapping the equatorial band ("地の白ネオン")
   const bandInsList1960s = [];
+  const bandBoltList1960s = [];
   const bandBootList1960s = [];
   const nWhiteRows = 11;
   const rWhiteNeon = R + 0.048;
@@ -597,16 +693,29 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     }
     addNeonTube(gBandWhiteRows1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
 
-    if (row % 2 === 0) {
-      for (let i = 0; i < 36; i++) {
-        const a = (i * Math.PI * 2) / 36;
-        const nOut = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-        bandInsList1960s.push({
-          pos: new THREE.Vector3(R * Math.cos(a), yRow, R * Math.sin(a)),
-          normal: nOut,
-          height: 0.048,
-        });
-      }
+    // M-14: Insulators on all 11 white neon rows (staggered pitch on odd rows)
+    const nIns = 36;
+    const phaseShift = (row % 2 === 1) ? (Math.PI / nIns) : 0;
+    for (let i = 0; i < nIns; i++) {
+      const a = (i * Math.PI * 2) / nIns + phaseShift;
+      const nOut = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      bandInsList1960s.push({
+        pos: new THREE.Vector3(R * Math.cos(a), yRow, R * Math.sin(a)),
+        normal: nOut,
+        height: 0.048,
+      });
+    }
+    // M-14: Paired electrode boots along segmented white neon rings (12 pairs/row, staggered)
+    const nBoots = 12;
+    const bootShift = (row % 3) * ((Math.PI * 2) / (nBoots * 3));
+    for (let i = 0; i < nBoots; i++) {
+      const a = (i * Math.PI * 2) / nBoots + bootShift;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      bandBootList1960s.push({
+        pos: new THREE.Vector3(rWhiteNeon * ca, yRow, rWhiteNeon * sa),
+        normal: new THREE.Vector3(ca, 0, sa),
+        tangent: new THREE.Vector3(-sa, 0, ca),
+      });
     }
   }
 
@@ -620,6 +729,26 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       pts.push(new THREE.Vector3(rTrim * Math.cos(a), yTrim, rTrim * Math.sin(a)));
     }
     addNeonTube(gBandNeon1960s, pts, 0.024, bandRimRed1960s, true, 1.0, 2.35);
+
+    // M-14: Standoff insulators & electrode boots on upper/lower rose-pink rim rings
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI * 2) / 36;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      bandInsList1960s.push({
+        pos: new THREE.Vector3((R + 0.068) * ca, yTrim, (R + 0.068) * sa),
+        normal: new THREE.Vector3(ca, 0, sa),
+        height: 0.080,
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI * 2) / 12 + (sgn > 0 ? 0.12 : -0.12);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      bandBootList1960s.push({
+        pos: new THREE.Vector3(rTrim * ca, yTrim, rTrim * sa),
+        normal: new THREE.Vector3(ca, 0, sa),
+        tangent: new THREE.Vector3(-sa, 0, ca),
+      });
+    }
   }
 
   // 4. Red 3D raised channel letters floating in front of the white neon ground
@@ -759,7 +888,8 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
 
     const plaqueGroup = buildCurvedPlaqueMeshes(
       thCenter, halfAngle, plaqueH, rBack, rFront,
-      angelFaceMat1960s, mats.steelDark
+      angelFaceMat1960s, mats.steelDark,
+      mats.steelPainted, mats.rubberBoot, bandBoltList1960s
     );
     gBand1960s.add(plaqueGroup);
 
@@ -775,6 +905,27 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       circPts.push(new THREE.Vector3(rNeon * Math.cos(th), y, rNeon * Math.sin(th)));
     }
     addNeonTube(gBandNeon1960s, circPts, 0.020, angelRed1960s, true, 1.0, 2.0);
+
+    // M-14: Insulators & electrode boots mounting the Angel Mark circular red neon ring
+    for (let i = 0; i < 16; i++) {
+      const idx = i * 4;
+      const pN = circPts[idx];
+      const th = Math.atan2(pN.z, pN.x);
+      const nOut = new THREE.Vector3(Math.cos(th), 0, Math.sin(th));
+      bandInsList1960s.push({
+        pos: new THREE.Vector3(rFront * Math.cos(th), pN.y, rFront * Math.sin(th)),
+        normal: nOut,
+        height: rNeon - rFront,
+      });
+      if (i % 8 === 0) {
+        const pNext = circPts[(idx + 1) % nSegs];
+        bandBootList1960s.push({
+          pos: pN.clone(),
+          normal: nOut,
+          tangent: pNext.clone().sub(pN).normalize(),
+        });
+      }
+    }
   }
 
   // 6. Authentic 1960s-1983 Equatorial Layout
@@ -815,6 +966,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     gBandDetail1960s,
     gBandHW1960s,
     bandInsList1960s,
+    bandBoltList1960s,
     bandBootList1960s,
     bandGroundWhite,
     bandRimRed1960s,

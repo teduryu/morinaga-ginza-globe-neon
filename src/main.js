@@ -128,12 +128,12 @@ async function init() {
   };
   const { crownRed, crownWhite } = buildGlobe1960s(ctx1960s);
   const {
-    gBandNeon1960s, gBandWhiteRows1960s, gBandDetail1960s, gBandHW1960s, bandInsList1960s, bandBootList1960s,
+    gBandNeon1960s, gBandWhiteRows1960s, gBandDetail1960s, gBandHW1960s, bandInsList1960s, bandBoltList1960s, bandBootList1960s,
     bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s, angelFaceMat1960s,
   } = buildRotatingLetteringBand1960s(ctx1960s, glyphPaths);
 
   buildHardwareInstances(gHW1960s, instInsulators1960s, instBolts1960s, instBoots1960s, mats);
-  buildHardwareInstances(gBandHW1960s, bandInsList1960s, [], bandBootList1960s, mats);
+  buildHardwareInstances(gBandHW1960s, bandInsList1960s, bandBoltList1960s, bandBootList1960s, mats);
 
   // Era state (supports ?era=1960s or ?era=1953 query param; defaults to 1960s)
   const urlParams = new URLSearchParams(window.location.search);
@@ -171,7 +171,7 @@ async function init() {
       setStat('stat-neon-m', Math.round(totalNeonMeters1953).toLocaleString() + ' m');
     } else {
       setStat('stat-ins', (sharedInsulators.length + instInsulators1960s.length + bandInsList1960s.length).toLocaleString());
-      setStat('stat-blt', (sharedBolts.length + instBolts1960s.length + trussRivetCount).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts1960s.length + bandBoltList1960s.length + trussRivetCount).toLocaleString());
       setStat('stat-boot', (sharedBoots.length + instBoots1960s.length + bandBootList1960s.length).toLocaleString());
       setStat('stat-neon-m', Math.round(totalNeonMeters1960s).toLocaleString() + ' m');
     }
