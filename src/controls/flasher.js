@@ -311,7 +311,7 @@ export function createFlasherController(ctx) {
 
       // Surface bounce / backing reflector glow smoothly compensates as sub-pixel rungs fade out
       const isNightLike = envMode !== 'day';
-      const envGlow = envMode === 'night' ? 1.0 : (envMode === 'dusk' ? 0.72 : 0.0);
+      const envGlow = (envMode === 'night' || envMode === 'rain') ? 1.0 : (envMode === 'dusk' ? 0.72 : 0.0);
 
       if (stripeWhiteMat1960s) {
         const whiteRibbonEmissive = (0.44 + 0.78 * rungLod) * brightTarget * activeFactor * envGlow;
