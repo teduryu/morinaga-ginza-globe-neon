@@ -5,7 +5,7 @@ import {
 } from '../core/geometry.js';
 
 /**
- * Builds the sealed paneled metal globe shell with circular hatches, 36x17
+ * Builds the sealed paneled metal globe shell with circular hatches, 24x11 (ADR-001)
  * meridian/latitude neon grids, 16 tilted 5-pointed star motifs, and top spire beacon.
  */
 export function buildGlobeAndSpire(ctx) {
@@ -39,7 +39,7 @@ export function buildGlobeAndSpire(ctx) {
   ];
   for (let m = 0; m < N_MERIDIANS; m++) {
     const lon = m * (360 / N_MERIDIANS);
-    const latLim = (m % 2 === 0) ? 80 : 70;
+    const latLim = (m % 2 === 0) ? 75 : 65;
     const ribPts = [];
     for (let k = 0; k <= 28; k++) ribPts.push(spherePt(SPHERE_R, -latLim + (2 * latLim * k) / 28, lon));
     addTubePath(gSphere, ribPts, 0.036, mats.steelPainted, false, 5, 1.2);

@@ -11,7 +11,7 @@
 
 ## 進捗サマリー
 
-- **完了**: 21 / 28 (`M-01`〜`M-21` — Phase 0〜3 完了)
+- **完了**: 22 / 28 (`M-01`〜`M-22` — Phase 0〜3 完了 / Phase 4 進行中)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
 - **次フェーズ**: Phase 4（ADR-001 1953年寸法・格子密度・星・文字整合、30段銅フィンガ点滅、50Hz交流・応答差）
 
@@ -40,7 +40,7 @@
 | **M-19** | Phase 3 | PR #19 | `VERIFIED` | スリップリング・ブラシ・ギアの防雨カバー／点検ハッチ追加（UI開閉トグル付き） | `src/builders/truss.js`, `index.html`, `src/main.js` | 通常時は防雨カバー装着、UIトグルで内部ギア・スリップリングを観察できる |
 | **M-20** | Phase 3 | PR #19 | `VERIFIED` | 屋上の点滅器室（操作小屋）・防雨庇・主幹電源配管および歩廊グレーチング格子面 | `src/builders/truss.js` | 歩廊床が格子面を持ち、点滅器室と主幹配管が屋上設備として成立している |
 | **M-21** | Phase 3 | PR #19 | `VERIFIED` | 避雷針の回転部可撓銅編組ボンディング・接地試験箱（＋任意トグル航空障害灯） | `src/builders/truss.js`, `globe*.js`, `index.html` | 避雷接地系統が連続し、任意トグルで赤色フレネル航空障害灯を表示できる |
-| **M-22** | Phase 4 | PR #18 | `TODO` | ADR-001確定値に基づく1953年寸法・格子密度・星個数・文字表記の反映 | `src/constants.js`, `globe.js`, `lettering.js` | ADR-001の全仕様と数値がコード・HUD・READMEで一致する |
+| **M-22** | Phase 4 | PR #20 | `VERIFIED` | ADR-001確定値に基づく1953年寸法・格子密度・星個数・文字表記の反映 | `src/constants.js`, `globe.js`, `lettering.js` | ADR-001の全仕様と数値がコード・HUD・READMEで一致する |
 | **M-23** | Phase 4 | PR #18 | `TODO` | 1953年版「30段銅フィンガ式点滅（簾落し・横開き・文字書）」シーケンス実装 | `src/controls/flasher.js` | `?t=` 決定論的再生で3様式（簾落し・横開き・文字書）の切替が確認できる |
 | **M-24** | Phase 4 | PR #18 | `TODO` | 東日本50Hz交流（100Hz脈動）・ネオン管 vs 水銀アルゴン管の応答差・接点チャタリング | `src/controls/flasher.js` | 赤系ネオン管と蛍光体管の立ち上がり／残光差、回路間微小位相ズレが再現される |
 | **M-25** | Phase 5 | PR #19 | `TODO` | ADR-003に基づく銀座不二越ビル2世代切替（1953旧ビル／1960〜61年建替9階新ビル） | `src/builders/building.js`, `src/main.js` | 年代切替に連動して土台ビルの階数・外装意匠が切り替わる |
