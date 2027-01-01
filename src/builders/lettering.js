@@ -243,7 +243,7 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   // [char, advanceWt, glyphWWt, heightScale, yOffset, neonPair]
   const layout = [
     ['森', 1.00, 1.00, 1.06,  0.00, letterWhite], ['永', 1.00, 1.00, 1.06,  0.00, letterWhite],
-    ['ミ', 0.44, 0.56, 0.44,  0.72, letterWhite], ['ル', 0.44, 0.56, 0.44,  0.00, letterWhite], ['ク', 0.44, 0.56, 0.44, -0.72, letterWhite],
+    ['ミ', 0.52, 0.52, 0.44,  0.72, letterWhite], ['ル', 0.52, 0.52, 0.44,  0.00, letterWhite], ['ク', 0.52, 0.52, 0.44, -0.72, letterWhite],
     ['キ', 1.02, 1.02, 1.04,  0.00, letterWhite], ['ャ', 0.84, 0.84, 0.86,  0.02, letterWhite], ['ラ', 0.96, 0.96, 1.04,  0.00, letterWhite],
     ['メ', 0.96, 0.96, 1.04,  0.00, letterWhite], ['ル', 0.96, 0.96, 1.04,  0.00, letterWhite],
     // ADR-001: 1953 back-side equatorial text is 「森永チョコレート」 (without 「ミルク」)

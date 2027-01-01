@@ -578,7 +578,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   gBandNeon1960s.add(gBandWhiteRows1960s);
   gBand1960s.add(gBandNeon1960s, gBandDetail1960s, gBandHW1960s);
 
-  const R = BAND_R_1960S;       // 6.36 m
+  const R = BAND_R_1960S;       // 6.92 m (ADR-001)
   const H = BAND_H_1960S;       // 2.38 m
   const halfH = H * 0.5;        // 1.19 m
   const yTrackTop = SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(11.5));
@@ -749,9 +749,9 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       const a = (i * Math.PI * 2) / 36;
       const ca = Math.cos(a), sa = Math.sin(a);
       bandInsList1960s.push({
-        pos: new THREE.Vector3((R + 0.068) * ca, yTrim, (R + 0.068) * sa),
+        pos: new THREE.Vector3(R * ca, yTrim, R * sa),
         normal: new THREE.Vector3(ca, 0, sa),
-        height: 0.080,
+        height: rTrim - R,
       });
     }
     for (let i = 0; i < 12; i++) {
@@ -769,10 +769,10 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   function addRaisedRedLetter(glyph, thCenter, charW, charH, yOffset = 0, charIdx = 0) {
     const uJitter = (charIdx * 0.41) % 1.0;
     const vJitter = (charIdx * 0.59) % 1.0;
-    const rBack = R + 0.075;
-    const rFront = R + 0.195;
-    const rRim = R + 0.218;
-    const rNeon = R + 0.242;
+    const rBack = R + 0.095;
+    const rFront = R + 0.215;
+    const rRim = R + 0.238;
+    const rNeon = R + 0.262;
     const cy = SPHERE_CY + yOffset;
     const nOut = new THREE.Vector3(Math.cos(thCenter), 0, Math.sin(thCenter));
     const tRight = new THREE.Vector3(-Math.sin(thCenter), 0, Math.cos(thCenter));
@@ -921,9 +921,10 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
 
   // 5. High-Fidelity 6th-Generation Morinaga Angel Mark Plaque (1951–1986)
   function addAngelEmblem(thCenter, plaqueW) {
-    const rBack = R + 0.08;
-    const rFront = R + 0.215;
-    const rNeon = R + 0.246;
+    // Mount plaque proudly forward of overhang flange (R+0.150) & rim neon (R+0.172) to eliminate intersection (T2-03)
+    const rBack = R + 0.178;
+    const rFront = R + 0.268;
+    const rNeon = R + 0.298;
     const plaqueH = H + 0.34;
     const plaqueArcW = Math.max(plaqueW, plaqueH * 0.96);
     const halfAngle = (plaqueArcW * 0.5) / rFront;
@@ -934,6 +935,19 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       mats.steelPainted, mats.rubberBoot, bandBoltList1960s
     );
     gBand1960s.add(plaqueGroup);
+    // 4 steel mounting standoffs anchoring the protruding plaque back to the drum (inside ±1.135 rim neon)
+    for (const uS of [-0.55, 0.55]) {
+      const thS = thCenter - uS * halfAngle;
+      const caS = Math.cos(thS), saS = Math.sin(thS);
+      for (const yOffS of [-0.72, 0.72]) {
+        addCylinderBetween(
+          gBand1960s,
+          new THREE.Vector3(R * caS, SPHERE_CY + yOffS, R * saS),
+          new THREE.Vector3(rBack * caS, SPHERE_CY + yOffS, rBack * saS),
+          0.022, 0.022, mats.steelDark, 6
+        );
+      }
+    }
 
     const circleFrac = 434 / 512;
     const circPts = [];

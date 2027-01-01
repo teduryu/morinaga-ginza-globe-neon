@@ -255,8 +255,9 @@ export function buildGlobe1960s(ctx) {
     const latCap = 75.5;
     const yCap = SPHERE_CY + sgn * SPHERE_R * Math.sin(THREE.MathUtils.degToRad(latCap));
     const rCap = SPHERE_R * Math.cos(THREE.MathUtils.degToRad(latCap)) + 0.08;
+    const capPhiLen = THREE.MathUtils.degToRad(90 - latCap);
     const capDome = new THREE.Mesh(
-      new THREE.SphereGeometry(SPHERE_R + 0.02, 24, 8, 0, Math.PI * 2, sgn > 0 ? 0 : Math.PI * 0.88, Math.PI * 0.12),
+      new THREE.SphereGeometry(SPHERE_R + 0.065, 24, 8, 0, Math.PI * 2, sgn > 0 ? 0 : Math.PI - capPhiLen, capPhiLen),
       mats.steelDark
     );
     capDome.position.set(0, SPHERE_CY, 0);

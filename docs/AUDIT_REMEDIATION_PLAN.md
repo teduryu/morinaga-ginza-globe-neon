@@ -14,7 +14,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | **#25** | Web CRITICAL fixes & verification harness hardening | 3 | 6 | 3 | 0 | **12** | `VERIFIED (PR #25)` |
 | **#26** | Renderer, shaders, bloom, shadows & core geometry | 0 | 5 | 8 | 4 | **17** | `VERIFIED (PR #26)` |
-| **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `OPEN` |
+| **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `VERIFIED (PR #27)` |
 | **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `OPEN` |
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `OPEN` |
 | **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `OPEN` |
@@ -67,15 +67,15 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T2-02` | HIGH | `src/builders/lettering1960s.js` | Seat 72 rose-pink rim insulators flush on drum (`r=6.920 m`, closing `68 mm` gap) | `OPEN` |
-| `T2-03` | HIGH | `src/builders/lettering1960s.js` | Resolve intersection between 6th-gen Angel Mark plaques and rim neon rings / flanges | `OPEN` |
-| `T2-04` | MEDIUM | `src/builders/globe1960s.js` | Prevent pleated white stripes from poking through polar `capDome` | `OPEN` |
-| `T2-05` | MEDIUM | `src/builders/globe.js` | Seat outer star insulator feet onto curved globe shell (eliminate `~103 mm` float) | `OPEN` |
-| `T2-06` | MEDIUM | `src/builders/lettering.js` | Fix 1953 `ミ/ル/ク` horizontal slot overlap (`charW` vs `adv`) | `OPEN` |
-| `T2-07` | LOW | `src/builders/lettering1960s.js` | Update stale `// 6.36 m` comment (also resolves `T6-12`) | `OPEN` |
-| `T2-08` | LOW | `src/builders/globe.js` | Match `latPalette` length (11) to `LAT_DEGS` (11) | `OPEN` |
-| `T2-09` | LOW | `src/builders/lettering1960s.js` | Increase 7 mm clearance between 1960s white rows and red letter backs | `OPEN` |
-| `T2-10` | LOW | `data/glyph_paths.json` | Clean duplicate closing vertices and tiny hairline loops (`チ`) | `OPEN` |
+| `T2-02` | HIGH | `src/builders/lettering1960s.js` | Seat 72 rose-pink rim insulators flush on drum (`r=6.920 m`, closing `68 mm` gap) | `VERIFIED (PR #27)` |
+| `T2-03` | HIGH | `src/builders/lettering1960s.js` | Resolve intersection between 6th-gen Angel Mark plaques and rim neon rings / flanges | `VERIFIED (PR #27)` |
+| `T2-04` | MEDIUM | `src/builders/globe1960s.js` | Prevent pleated white stripes from poking through polar `capDome` | `VERIFIED (PR #27)` |
+| `T2-05` | MEDIUM | `src/builders/globe.js` | Seat outer star insulator feet onto curved globe shell (eliminate `~103 mm` float) | `VERIFIED (PR #27)` |
+| `T2-06` | MEDIUM | `src/builders/lettering.js` | Fix 1953 `ミ/ル/ク` horizontal slot overlap (`charW` vs `adv`) | `VERIFIED (PR #27)` |
+| `T2-07` | LOW | `src/builders/lettering1960s.js` | Update stale `// 6.36 m` comment (also resolves `T6-12`) | `VERIFIED (PR #27)` |
+| `T2-08` | LOW | `src/builders/globe.js` | Match `latPalette` length (11) to `LAT_DEGS` (11) | `VERIFIED (PR #27)` |
+| `T2-09` | LOW | `src/builders/lettering1960s.js` | Increase 7 mm clearance between 1960s white rows and red letter backs | `VERIFIED (PR #27)` |
+| `T2-10` | LOW | `data/glyph_paths.json` | Clean duplicate closing vertices and tiny hairline loops (`チ`) | `VERIFIED (PR #27)` |
 
 ### PR #28 — Truss, Mechanics, Maintenance, Building & Streetscape (16 items)
 

@@ -30,6 +30,7 @@ export function buildGlobeAndSpire(ctx) {
   }
   const latPalette = [
     NEON_PALETTE.deepRed, NEON_PALETTE.red, NEON_PALETTE.yellow, NEON_PALETTE.blue, NEON_PALETTE.white,
+    NEON_PALETTE.green,
     NEON_PALETTE.white, NEON_PALETTE.blue, NEON_PALETTE.yellow, NEON_PALETTE.red, NEON_PALETTE.deepRed
   ];
 
@@ -177,10 +178,14 @@ export function buildGlobeAndSpire(ctx) {
     gNeon.add(sGrp);
     addNeonTube(sGrp, ptsN, 0.015, nPair, true, 1.4);
     starNeonGroups.push({ group: sGrp, pair: nPair });
+    const sphereCenter = new THREE.Vector3(0, SPHERE_CY, 0);
     for (let k = 0; k < 10; k += 2) {
-      const pBase = ptsN[k].clone().addScaledVector(nc, -0.085);
-      addCylinderBetween(gStars, pBase, ptsN[k], 0.008, 0.008, mats.steelDark, 4);
-      instInsulators.push({ pos: pBase, normal: nc, height: 0.055 });
+      // Project each outer star tip radially onto the curved shell (R - 0.055) so feet never float (T2-05)
+      const vDir = ptsN[k].clone().sub(sphereCenter).normalize();
+      const pShell = sphereCenter.clone().addScaledVector(vDir, SPHERE_R - 0.055);
+      const hStand = pShell.distanceTo(ptsN[k]);
+      addCylinderBetween(gStars, pShell, ptsN[k], 0.008, 0.008, mats.steelDark, 4);
+      instInsulators.push({ pos: pShell, normal: vDir, height: Math.min(0.085, hStand) });
     }
     instBoots.push({ pos: ptsN[0], normal: nc, tangent: ptsN[1].clone().sub(ptsN[0]).normalize() });
   });
