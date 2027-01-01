@@ -446,7 +446,7 @@ function parseIntStat(str) {
 const VIEW_CHECKS = [
   { name: '1960s_night_bldg_p1', era: '1960s', env: 'night', flash: 'cam', t: 1.0, preset: 'bldg', palette: 'photo' },
   { name: '1960s_night_front_p2_blackout', era: '1960s', env: 'night', flash: 'cam', t: 5.0, preset: 'front', palette: 'photo' },
-  { name: '1960s_night_front_p3_gold', era: '1960s', env: 'night', flash: 'cam', t: 8.0, preset: 'front', palette: 'photo' },
+  { name: '1960s_night_front_p3_green', era: '1960s', env: 'night', flash: 'cam', t: 8.0, preset: 'front', palette: 'photo' },
   { name: '1960s_night_front_p4_all', era: '1960s', env: 'night', flash: 'cam', t: 10.5, preset: 'front', palette: 'photo' },
   { name: '1960s_rain_bldg_p1', era: '1960s', env: 'rain', flash: 'cam', t: 1.0, preset: 'bldg', palette: 'photo' },
   { name: '1960s_dusk_front', era: '1960s', env: 'dusk', flash: 'cam', t: 1.0, preset: 'front', palette: 'photo' },

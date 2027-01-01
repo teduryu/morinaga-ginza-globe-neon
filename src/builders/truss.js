@@ -290,6 +290,14 @@ export function buildLowerTrussAndMaintenance(ctx) {
   pinPlate.position.set(pinBoxX + 0.255, 8.68, 0);
   gWeatherCovers.add(pinPlate);
 
+  // 帯の大きさが年代で違うので、帯を支える腕と案内ローラーは年代ごとに分ける（ADR-005）
+  const gSpokes1953 = new THREE.Group();
+  const gSpokes1960s = new THREE.Group();
+  gBand.add(gSpokes1953, gSpokes1960s);
+  const gRollers1953 = new THREE.Group();
+  const gRollers1960s = new THREE.Group();
+  gTruss.add(gRollers1953, gRollers1960s);
+
   // 8 Upper Radial Spoke Trusses (hub at y=10.22 m, clearing stationary srRoof top=10.09 m, T3-03)
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
@@ -298,15 +306,24 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const pRim = new THREE.Vector3((SPHERE_R + 0.40) * ca, SPHERE_CY + 0.95, (SPHERE_R + 0.40) * sa);
     const pKing = new THREE.Vector3(0.55 * ca, 10.72, 0.55 * sa);
     const pMid = new THREE.Vector3(3.20 * ca, 10.40, 3.20 * sa);
-    addAngleBeamBetween(gBand, pHub, pRim, 0.09, 0.014, mats.steelDark);
-    addAngleBeamBetween(gBand, pKing, pMid, 0.07, 0.011, mats.steelDark);
-    addAngleBeamBetween(gBand, pMid, new THREE.Vector3((SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa), 0.07, 0.011, mats.steelDark);
+    addAngleBeamBetween(gSpokes1953, pHub, pRim, 0.09, 0.014, mats.steelDark);
+    addAngleBeamBetween(gSpokes1953, pKing, pMid, 0.07, 0.011, mats.steelDark);
+    addAngleBeamBetween(gSpokes1953, pMid, new THREE.Vector3((SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa), 0.07, 0.011, mats.steelDark);
+    // 1960年代版: 腕は帯の裏に隠れるレール（lettering1960s.js の rRail、yRail）まで
+    const pRim60 = new THREE.Vector3((SPHERE_R + 0.42) * ca, SPHERE_CY + 0.42, (SPHERE_R + 0.42) * sa);
+    addAngleBeamBetween(gSpokes1960s, pHub, pRim60, 0.09, 0.014, mats.steelDark);
+    addAngleBeamBetween(gSpokes1960s, pKing, pMid, 0.07, 0.011, mats.steelDark);
+    addAngleBeamBetween(gSpokes1960s, pMid, pRim60, 0.07, 0.011, mats.steelDark);
   }
 
   // 24 Flanged Guide-Roller Trolley Bogies (12 upper at +11.5 deg + 12 lower at -11.5 deg)
-  for (const sgn of [-1, 1]) {
-    const yRol = SPHERE_CY + sgn * 1.24;
-    const rRol = SPHERE_R + 0.80;
+  // 1960年代版では、帯の裏に隠れるレールの内側に当てる
+  for (const [parent, sgn, dy, dr] of [
+    [gRollers1953, -1, 1.24, 0.80], [gRollers1953, 1, 1.24, 0.80],
+    [gRollers1960s, -1, 0.42, 0.28], [gRollers1960s, 1, 0.42, 0.28],
+  ]) {
+    const yRol = SPHERE_CY + sgn * dy;
+    const rRol = SPHERE_R + dr;
     for (let i = 0; i < 12; i++) {
       const a = ((i + 0.5) * Math.PI * 2) / 12;
       const ca = Math.cos(a), sa = Math.sin(a);
@@ -316,12 +333,12 @@ export function buildLowerTrussAndMaintenance(ctx) {
       const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), mats.steelDark);
       yoke.position.copy(pBase).addScaledVector(nVec, -0.14);
       yoke.rotation.y = -a;
-      gTruss.add(yoke);
+      parent.add(yoke);
       const pWhl = pBase.clone().addScaledVector(nVec, 0.02);
-      addCylinderBetween(gTruss, pWhl.clone().addScaledVector(tVec, -0.045), pWhl.clone().addScaledVector(tVec, 0.045), 0.092, 0.092, mats.brass, 12);
-      addCylinderBetween(gTruss, pWhl.clone().addScaledVector(tVec, -0.055), pWhl.clone().addScaledVector(tVec, -0.042), 0.115, 0.115, mats.steelDark, 12);
-      addCylinderBetween(gTruss, pWhl.clone().addScaledVector(tVec, 0.042), pWhl.clone().addScaledVector(tVec, 0.055), 0.115, 0.115, mats.steelDark, 12);
-      addCylinderBetween(gTruss, pWhl.clone().add(new THREE.Vector3(0, -0.08, 0)), pWhl.clone().add(new THREE.Vector3(0, 0.08, 0)), 0.052, 0.052, mats.bolt, 10);
+      addCylinderBetween(parent, pWhl.clone().addScaledVector(tVec, -0.045), pWhl.clone().addScaledVector(tVec, 0.045), 0.092, 0.092, mats.brass, 12);
+      addCylinderBetween(parent, pWhl.clone().addScaledVector(tVec, -0.055), pWhl.clone().addScaledVector(tVec, -0.042), 0.115, 0.115, mats.steelDark, 12);
+      addCylinderBetween(parent, pWhl.clone().addScaledVector(tVec, 0.042), pWhl.clone().addScaledVector(tVec, 0.055), 0.115, 0.115, mats.steelDark, 12);
+      addCylinderBetween(parent, pWhl.clone().add(new THREE.Vector3(0, -0.08, 0)), pWhl.clone().add(new THREE.Vector3(0, 0.08, 0)), 0.052, 0.052, mats.bolt, 10);
     }
   }
 
@@ -423,7 +440,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     metalness: 0.65,
   });
 
-  function addAnnularCatwalk(parent, yDeck, rIn, rOut, nSegs, nPosts, addInnerRail) {
+  function addAnnularCatwalk(parent, yDeck, rIn, rOut, nSegs, nPosts, addInnerRail, addOuterRail = true) {
     const deckRing = new THREE.Mesh(new THREE.RingGeometry(rIn + 0.02, rOut - 0.02, nSegs, 1), grateDeckMat);
     deckRing.rotation.x = -Math.PI / 2;
     deckRing.position.y = yDeck + 0.016;
@@ -453,6 +470,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     addTubePath(parent, pIn, 0.042, mats.steelPainted, true, 6, 2);
     addTubePath(parent, pOut, 0.042, mats.steelPainted, true, 6, 2);
     addTubePath(parent, pMidDeck, 0.022, mats.grating, true, 5, 2);
+    if (!addOuterRail) return;
     addTubePath(parent, pKick, 0.028, mats.safetyYellow, true, 5, 2);
     addTubePath(parent, pMidOut, 0.018, mats.steelPainted, true, 5, 2);
     addTubePath(parent, pTopOut, 0.024, mats.steelPainted, true, 6, 2);
@@ -520,7 +538,8 @@ export function buildLowerTrussAndMaintenance(ctx) {
 
   // 3) North polar crown inspection deck (parametric below north pole; outer r=1.82 accepts offset vertical ladder)
   const yNorthDeck = SPHERE_CY + SPHERE_R - 0.60;
-  addAnnularCatwalk(gMaint1960s, yNorthDeck, 0.45, 1.82, 24, 12, false);
+  // 手すりは球の上に突き出すが、どの写真にも写っていないので付けない（ADR-005）
+  addAnnularCatwalk(gMaint1960s, yNorthDeck, 0.45, 1.82, 24, 12, false, false);
 
   // 4) Safety-caged vertical access ladders: roof -> lower deck -> equatorial deck -> north polar deck
   const ladA = THREE.MathUtils.degToRad(15);
@@ -573,7 +592,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
   // 7) Primary Steel Conduit Rings & Waterproof Pull Boxes (ジョイントボックス) + Copper Ground Down-Conductor
   const conduitRings = [
     { y: 2.55, r: 2.48, nBoxes: 8, parent: gMaint1960s },
-    { y: SPHERE_CY, r: SPHERE_R - 0.14, nBoxes: 12 },
+    { y: SPHERE_CY, r: SPHERE_R - 0.44, nBoxes: 12 },
     { y: SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: 15.18, r: 1.58, nBoxes: 4 },
@@ -597,7 +616,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
   // T3-11: Split lightning down-conductor cleanly across flexible braided expansion joints
   addCylinderBetween(gMaint1960s, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, 8.38, 0.0), 0.014, 0.014, mats.copper, 6);
   addCylinderBetween(gMaint, new THREE.Vector3(0.20, 8.66, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R - 0.16, 0.0), 0.014, 0.014, mats.copper, 6);
-  addCylinderBetween(gMaint1960s, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint1960s, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.10, SPHERE_CY + SPHERE_R + 1.80, 0.0), 0.014, 0.014, mats.copper, 6);
   addCylinderBetween(gMaint1953, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.1, 0.0), 0.014, 0.014, mats.copper, 6);
 
   // M-21: Lightning-rod flexible copper bonding braid across rotating shaft/polar joint & rooftop earthing test box ("接地試験箱")
@@ -724,8 +743,9 @@ export function buildLowerTrussAndMaintenance(ctx) {
     for (const ty of [SPHERE_CY + 0.11, SPHERE_CY + 0.49]) {
       for (const s of [-0.17, 0.17]) {
         txSpecs.push({
-          pos: new THREE.Vector3((SPHERE_R - 0.04) * Math.cos(a), ty, (SPHERE_R - 0.04) * Math.sin(a)).addScaledVector(tVec, s),
-          yaw: -a, angle: a, sOff: s, conduitY: SPHERE_CY, conduitR: SPHERE_R - 0.14,
+          // 外板を突き抜けていたので、球の内側へ寄せた（ADR-005）
+          pos: new THREE.Vector3((SPHERE_R - 0.38) * Math.cos(a), ty, (SPHERE_R - 0.38) * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: SPHERE_CY, conduitR: SPHERE_R - 0.44,
         });
       }
     }
@@ -829,5 +849,13 @@ export function buildLowerTrussAndMaintenance(ctx) {
   addTransformerInstances(gMaint1960s, txSpecsA1960s);
   addTransformerInstances(gMaint1953, txSpecsA1953);
 
-  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length, transformerCount: txSpecs.length + txSpecsA1960s.length };
+  function setEra(era) {
+    const is53 = (era === '1953');
+    gSpokes1953.visible = is53;
+    gRollers1953.visible = is53;
+    gSpokes1960s.visible = !is53;
+    gRollers1960s.visible = !is53;
+  }
+
+  return { setEra, gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length, transformerCount: txSpecs.length + txSpecsA1960s.length };
 }

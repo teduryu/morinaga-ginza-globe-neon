@@ -3,13 +3,13 @@
 High-precision procedural glTF 2.0 (.glb) generator for the Ginza Morinaga Globe Neon
 (銀座・森永地球儀ネオン 1953年初代 / 1960年代〜1983年改修版 ＋ 銀座不二越ビル).
 
-Synced with Web viewer (`src/constants.js`, ADR-001..ADR-004):
+Synced with Web viewer (`src/constants.js`, ADR-001..ADR-005):
 - Sphere diameter: 40 shaku = 12.12 m (SPHERE_R = 6.06 m), center at y = 9.75 m
 - 1953 Original: 36x17 grid (10 deg pitch), 16 double-outlined stars, BAND_R = 8.05 m, LETTER_H = 2.95 m (ADR-004),
   front "森永ミルクキャラメル" / back "森永チョコレート", 1953 8F dark Fujikoshi Building
-- 1960s Remodeled: 24 pleated 2-tone vertical stripes, BAND_R = 6.92 m white 11-row neon drum
-  with rose-pink rims, red channel letters (1.86 m) + 2x 6th-gen Angel Mark UV-textured plaques,
-  8-way red/white top crown, 1960-61 rebuilt 9F white-spandrel Fujikoshi Building
+- 1960s Remodeled (ADR-005): 24 white + 24 dark pleated stripes with vertical neon tubes, BAND_R = 7.43 m band
+  (caramel side: red ground / white letters, chocolate side: white ground / red letters), 2x Angel Mark plaques,
+  two-tier chandelier crown, white lamps at the truss feet, 1960-61 9F white-spandrel Fujikoshi Building
 - Embedded PNG textures (TEXCOORD_0), 48:12 counter-rotating pinion animation (32 s),
   and 12 s mechanical flasher animation clip.
 """
@@ -41,9 +41,30 @@ EQ_RING_DEGS = [-11.5, 11.5]
 
 # --- 1960s-1983 Remodeled Version constants ---
 N_STRIPES_1960S = 24
-BAND_R_1960S = 6.92
-BAND_H_1960S = 2.56
-LETTER_H_1960S = 1.86
+# ADR-005（src/constants.js、src/builders/lettering1960s.js と同じ値）
+BAND_R_1960S = 7.43
+BAND_H_1960S = 2.00
+LETTER_H_1960S = 2.05
+ANGEL_W_1960S = 2.60
+ANGEL_H_1960S = 2.80
+GROUND_PITCH_1960S = 0.107
+RED_OVERLAP_DEG_1960S = 13.2
+# (文字, 手前のエンゼルの板からの角度, 幅 m, 高さの比, 上下のずれ m)
+CARAMEL_LETTERS_1960S = [
+    ("森", 28.0, 2.05, 1.00, 0.00), ("永", 47.0, 2.00, 1.00, 0.00),
+    ("ミ", 62.0, 0.88, 0.43, 0.58), ("ル", 72.0, 0.92, 0.42, 0.08), ("ク", 82.0, 0.88, 0.42, -0.44),
+    ("キ", 96.0, 2.00, 1.00, 0.00), ("ャ", 113.0, 1.50, 0.76, -0.09),
+    ("ラ", 128.5, 1.66, 1.00, 0.00), ("メ", 144.0, 1.76, 1.00, 0.00), ("ル", 159.5, 1.80, 1.00, 0.00),
+]
+CHOCO_LETTERS_1960S = [
+    ("森", 27.7, 2.05, 1.00, 0.00), ("永", 46.6, 2.00, 1.00, 0.00),
+    ("チ", 64.3, 1.90, 1.00, 0.00), ("ョ", 79.0, 1.34, 0.68, -0.10),
+    ("コ", 94.3, 1.75, 1.00, 0.00), ("レ", 111.0, 1.66, 0.97, 0.00),
+    ("ー", 127.5, 1.62, 1.00, 0.00), ("ト", 144.5, 1.45, 1.00, 0.00),
+]
+# (角度, 幅 m)
+CARAMEL_GAPS_1960S = [(19.4, 0.16), (56.6, 0.14), (87.4, 0.14), (105.2, 0.14), (120.5, 0.14), (136.3, 0.14), (151.8, 0.14)]
+CHOCO_GAPS_1960S = [(19.3, 0.26), (55.7, 0.46), (72.7, 0.28), (86.1, 0.14), (102.8, 0.14), (119.2, 0.14), (136.8, 0.14), (153.0, 0.26)]
 
 
 class MeshBuilder:
@@ -696,12 +717,18 @@ def build_scene(era="1953"):
         "steel_dark":       {"baseColor": [0.22, 0.24, 0.27, 1.0], "metallic": 0.26, "roughness": 0.78, "emissive": [0.0, 0.0, 0.0]},
         "steel_painted":    {"baseColor": [0.62, 0.65, 0.68, 1.0], "metallic": 0.18, "roughness": 0.76, "emissive": [0.0, 0.0, 0.0]},
         "letter_box":       {"baseColor": [0.62, 0.64, 0.65, 1.0], "metallic": 0.14, "roughness": 0.78, "emissive": [0.0, 0.0, 0.0]},
-        "letter_face":      {"baseColor": [0.18, 0.03, 0.03, 1.0], "metallic": 0.10, "roughness": 0.68, "emissive": [0.22, 0.02, 0.01]},
         "letter_face_1953": {"baseColor": [0.52, 0.09, 0.07, 1.0], "metallic": 0.04, "roughness": 0.62, "emissive": [1.0, 0.06, 0.03]},
         "steel_truss_light": {"baseColor": [0.66, 0.68, 0.64, 1.0], "metallic": 0.14, "roughness": 0.84, "emissive": [0.0, 0.0, 0.0]},
         "sphere_shell":     {"baseColor": [0.62, 0.64, 0.64, 1.0], "metallic": 0.30, "roughness": 0.62, "emissive": [0.0, 0.0, 0.0]},
         "shell_cream_60s":  {"baseColor": [0.88, 0.86, 0.80, 1.0], "metallic": 0.10, "roughness": 0.62, "emissive": [0.0, 0.0, 0.0]},
         "shell_teal_60s":   {"baseColor": [0.10, 0.30, 0.28, 1.0], "metallic": 0.12, "roughness": 0.64, "emissive": [0.0, 0.0, 0.0]},
+        "shell_brown_60s":  {"baseColor": [0.46, 0.32, 0.26, 1.0], "metallic": 0.12, "roughness": 0.66, "emissive": [0.0, 0.0, 0.0]},
+        "letter_face_red_60s":   {"baseColor": [0.76, 0.04, 0.05, 1.0], "metallic": 0.06, "roughness": 0.46, "emissive": [1.0, 0.03, 0.04]},
+        "letter_face_white_60s": {"baseColor": [0.94, 0.95, 0.93, 1.0], "metallic": 0.06, "roughness": 0.48, "emissive": [0.92, 0.96, 1.0]},
+        "band_drum_red":    {"baseColor": [0.72, 0.22, 0.24, 1.0], "metallic": 0.05, "roughness": 0.56, "emissive": [0.42, 0.06, 0.12]},
+        "band_gap_dark":    {"baseColor": [0.30, 0.28, 0.29, 1.0], "metallic": 0.08, "roughness": 0.66, "emissive": [0.0, 0.0, 0.0]},
+        "neon_teal_green":  {"baseColor": [0.12, 0.82, 0.56, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.08, 0.66, 0.44]},
+        "neon_yellow_green": {"baseColor": [0.58, 0.76, 0.29, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.46, 0.62, 0.20]},
         "band_drum_white":  {"baseColor": [0.96, 0.96, 0.94, 1.0], "metallic": 0.05, "roughness": 0.38, "emissive": [0.42, 0.42, 0.40]},
         "angel_plaque":     {"baseColor": [1.0, 1.0, 1.0, 1.0],    "metallic": 0.02, "roughness": 0.35, "emissive": [0.85, 0.82, 0.76], "baseColorTexture": "angel_plaque_tex", "emissiveTexture": "angel_plaque_tex"},
         "concrete_pier":    {"baseColor": [0.41, 0.42, 0.43, 1.0], "metallic": 0.00, "roughness": 0.98, "emissive": [0.0, 0.0, 0.0]},
@@ -868,7 +895,7 @@ def build_scene(era="1953"):
     m_copper = get_b("MaintenanceAndPower250Tx", "copper_ring")
     m_brass = get_b("MaintenanceAndPower250Tx", "brass_clip")
 
-    def add_annular_catwalk(y_deck, r_in, r_out, n_segs, n_posts, inner_rail=False):
+    def add_annular_catwalk(y_deck, r_in, r_out, n_segs, n_posts, inner_rail=False, outer_rail=True):
         p_in, p_out, p_mid, p_mrail, p_trail = [], [], [], [], []
         p_mrail_in, p_trail_in = [], []
         r_mid = 0.5 * (r_in + r_out)
@@ -887,6 +914,8 @@ def build_scene(era="1953"):
         m_light.add_tube_polyline(p_in, 0.042, segs=6, closed=True)
         m_light.add_tube_polyline(p_out, 0.042, segs=6, closed=True)
         m_steel.add_tube_polyline(p_mid, 0.022, segs=5, closed=True)
+        if not outer_rail:  # ADR-005: 頂部の手すりは写真に写っていない
+            return
         m_light.add_tube_polyline(p_mrail, 0.018, segs=5, closed=True)
         m_light.add_tube_polyline(p_trail, 0.024, segs=6, closed=True)
         if inner_rail:
@@ -906,7 +935,7 @@ def build_scene(era="1953"):
         add_annular_catwalk(y_deck_low, 2.25, 3.55, 36, 16, inner_rail=False)
     add_annular_catwalk(y_deck_eq, 3.95, 4.95, 40, 20, inner_rail=True)
     if is_1960s:
-        add_annular_catwalk(y_deck_top, 0.45, 1.45, 18, 10, inner_rail=False)
+        add_annular_catwalk(y_deck_top, 0.45, 1.45, 18, 10, inner_rail=False, outer_rail=False)
 
     # ADR-004: 球の外側の移動はしご、屋上の足場、点滅器室は1953年の写真に写っていないため、1953年版には置かない
     # Rooftop Flasher Shack (点滅器室, T5-12 synced to Web T3-05 (-5.45, 0, -5.25)) + Copper Lightning Conductor
@@ -915,7 +944,7 @@ def build_scene(era="1953"):
         rot_sh = np.array([[math.cos(sh_ang), 0, -math.sin(sh_ang)], [0, 1, 0], [math.sin(sh_ang), 0, math.cos(sh_ang)]])
         m_tx.add_box([-5.45, 1.125, -5.25], [2.35, 2.25, 1.95], rot=rot_sh)
         m_steel.add_box([-5.45, 2.30, -5.25], [2.75, 0.12, 2.40], rot=rot_sh)
-        m_copper.add_cylinder_between([0.22, 0.0, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0], 0.014, 0.014, segs=6)
+        m_copper.add_cylinder_between([0.22, 0.0, 0.0], [0.20, SPHERE_CY + SPHERE_R + 0.2, 0.0], 0.014, 0.014, segs=6)
 
     else:
         m_copper.add_cylinder_between([0.20, 8.66, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.1, 0.0], 0.014, 0.014, segs=6)
@@ -1034,6 +1063,9 @@ def build_scene(era="1953"):
         p_king = np.array([0.55 * ca, 10.72, 0.55 * sa])
         p_mid = np.array([3.20 * ca, 10.40, 3.20 * sa])
         p_out = np.array([(SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa])
+        if is_1960s:
+            # ADR-005: 腕は帯の裏に隠れるレールまで
+            p_rim = p_out = np.array([(SPHERE_R + 0.42) * ca, SPHERE_CY + 0.42, (SPHERE_R + 0.42) * sa])
         eb_steel.add_angle_beam_between(p_hub, p_rim, leg_w=0.09, thick=0.014)
         eb_steel.add_angle_beam_between(p_king, p_mid, leg_w=0.07, thick=0.011)
         eb_steel.add_angle_beam_between(p_mid, p_out, leg_w=0.07, thick=0.011)
@@ -1055,8 +1087,8 @@ def build_scene(era="1953"):
     # T5-11: 24 Flanged Guide-Roller Trolley Bogies (12 upper + 12 lower, 70 m/s wind-load mechanics)
     truss_brass = get_b("SupportTrussPedestal", "brass_clip")
     for sgn in (-1, 1):
-        y_rol = SPHERE_CY + sgn * 1.24
-        r_rol = SPHERE_R + 0.80
+        y_rol = SPHERE_CY + sgn * (0.42 if is_1960s else 1.24)
+        r_rol = SPHERE_R + (0.28 if is_1960s else 0.80)
         for i in range(12):
             a = ((i + 0.5) * 2.0 * math.pi) / 12.0
             ca, sa = math.cos(a), math.sin(a)
@@ -1201,84 +1233,119 @@ def build_scene(era="1953"):
         sp_spire_d.add_cylinder_between([0, y_lamp + 0.20, 0], [0, y_rod, 0], 0.028, 0.008, segs=8, cap=True)
 
     else:
-        # --- 1960s REMODELED: 24-stripe pleated 2-tone globe + horizontal neon rungs + 8-way crown ---
-        sp_cream = get_b("SphereMainFrame", "shell_cream_60s")
-        sp_teal = get_b("SphereMainFrame", "shell_teal_60s")
+        # --- 1960s REMODELED (ADR-005): 白24条と暗い縞24条の山形の板、縦の管、2段の灯の頂部 ---
         sp_mint = get_b("SphereMainFrame", "neon_mint_white")
-        sp_gold_alt = get_b("SphereFlasherAlt", "neon_warm_gold")
-
+        sp_green = {
+            True: (get_b("SphereMainFrame", "shell_teal_60s"), get_b("SphereFlasherAlt", "neon_teal_green")),
+            False: (get_b("SphereMainFrame", "shell_brown_60s"), get_b("SphereFlasherAlt", "neon_yellow_green")),
+        }
+        sp_cream = get_b("SphereMainFrame", "shell_cream_60s")
+        pitch = 360.0 / N_STRIPES_1960S
         lat_steps = np.linspace(-76.0, 76.0, 25)
+
+        def pleat_r(frac, lat, off=0.0):
+            """frac: 1ピッチ内の位置。0〜0.5が白い縞（山）、0.5〜1が暗い縞（谷）。globe1960s.js の pleatedPt と同じ"""
+            f = frac % 1.0
+            if f < 0.25:
+                pl = f / 0.25 * 0.17
+            elif f < 0.50:
+                pl = (0.50 - f) / 0.25 * 0.17
+            elif f < 0.75:
+                pl = -(f - 0.50) / 0.25 * 0.15
+            else:
+                pl = -(1.0 - f) / 0.25 * 0.15
+            return SPHERE_R + pl * math.cos(math.radians(lat)) + off
+
+        def tube_spans(stagger):
+            spans, lo, hi = [], 6.0, 6.0 + (6.0 if stagger else 12.0)
+            while lo < 74.0:
+                spans.append((lo + 0.42, min(hi, 75.0) - 0.42))
+                lo, hi = hi, hi + 12.0
+            return spans
+
         for si in range(N_STRIPES_1960S):
-            lon0 = si * (360.0 / N_STRIPES_1960S)
-            lon_mid = lon0 + (180.0 / N_STRIPES_1960S)
-            lon1 = (si + 1) * (360.0 / N_STRIPES_1960S)
-            is_bright = (si % 2 == 0)
-            b_panel = sp_cream if is_bright else sp_teal
-            b_rung = sp_mint if is_bright else sp_gold_alt
+            lon0 = si * pitch
+            b_dark_panel, b_dark_tube = sp_green[si % 2 == 0]
+            for f0, b_panel, b_tube, n_face, off in ((0.0, sp_cream, sp_mint, 3, 0.045), (0.5, b_dark_panel, b_dark_tube, 1, 0.040)):
+                fr = (f0, f0 + 0.25, f0 + 0.4999)
+                verts_p, norms_p, tris_p = [], [], []
+                for lat in lat_steps:
+                    for f in fr:
+                        p = sphere_pt(pleat_r(f, lat), lat, lon0 + f * pitch)
+                        n = p - np.array([0, SPHERE_CY, 0])
+                        verts_p.append(p)
+                        norms_p.append(n / np.linalg.norm(n))
+                # T5-01: Outward CCW winding matching +radial vertex normals (lon increases CW from +Y)
+                for k in range(len(lat_steps) - 1):
+                    r0, r1 = k * 3, (k + 1) * 3
+                    tris_p.extend([(r0, r1 + 1, r0 + 1), (r0, r1, r1 + 1),
+                                   (r0 + 1, r1 + 2, r0 + 2), (r0 + 1, r1 + 1, r1 + 2)])
+                b_panel.add_mesh(verts_p, norms_p, tris_p)
 
-            # Pleated ridge shell strip (left slope + right slope)
-            verts_p, norms_p, tris_p = [], [], []
-            # T5-12: Match Web globe1960s.js cos(lat) tapered pleat profile (+0.17 ridge / -0.15 valley)
-            for k in range(len(lat_steps)):
-                lat = lat_steps[k]
-                clat = math.cos(math.radians(lat))
-                r_val = SPHERE_R - 0.15 * clat
-                r_rdg = SPHERE_R + 0.17 * clat
-                pL = sphere_pt(r_val, lat, lon0)
-                pM = sphere_pt(r_rdg, lat, lon_mid)
-                pR = sphere_pt(r_val, lat, lon1)
-                nL = (pL - np.array([0, SPHERE_CY, 0]))
-                nM = (pM - np.array([0, SPHERE_CY, 0]))
-                nR = (pR - np.array([0, SPHERE_CY, 0]))
-                nL /= np.linalg.norm(nL); nM /= np.linalg.norm(nM); nR /= np.linalg.norm(nR)
-                verts_p.extend([pL, pM, pR])
-                norms_p.extend([nL, nM, nR])
-            # T5-01: Outward CCW winding matching +radial vertex normals (lon increases CW from +Y)
-            for k in range(len(lat_steps) - 1):
-                r0, r1 = k * 3, (k + 1) * 3
-                tris_p.extend([(r0, r1 + 1, r0 + 1), (r0, r1, r1 + 1),
-                               (r0 + 1, r1 + 2, r0 + 2), (r0 + 1, r1 + 1, r1 + 2)])
-            b_panel.add_mesh(verts_p, norms_p, tris_p)
+                pad = 0.55 / pitch
+                edges = (f0 + pad, f0 + 0.25, f0 + 0.50 - pad)
+                for face in range(2):
+                    for seg_i, (la0, la1) in enumerate(tube_spans(face == 1)):
+                        n_t = max(1, min(n_face, int(math.floor(n_face * (math.cos(math.radians((la0 + la1) * 0.5)) + 0.22) + 0.5))))
+                        for sgn in (1, -1):
+                            for ti in range(n_t):
+                                f = edges[face] + (edges[face + 1] - edges[face]) * ((ti + 0.5) / n_t)
+                                lats = np.linspace(la0, la1, max(2, int(round((la1 - la0) / 4.0)) + 1)) * sgn
+                                tpts = [sphere_pt(pleat_r(f, la, off), la, lon0 + f * pitch) for la in lats]
+                                b_tube.add_tube_polyline(tpts, 0.017, segs=5, closed=False)
+                                counts["neon_m"] += sum(float(np.linalg.norm(tpts[k + 1] - tpts[k])) for k in range(len(tpts) - 1))
+                                if (ti + seg_i) % 2 == 0:
+                                    la_m = sgn * (la0 + la1) * 0.5
+                                    p_i = sphere_pt(pleat_r(f, la_m), la_m, lon0 + f * pitch)
+                                    add_porcelain_insulator(hw_ceramic, hw_brass, p_i, p_i - np.array([0, SPHERE_CY, 0]), height=off)
+                                    counts["insulators"] += 1
 
-            # Vertical dark spine rib along valley
-            rib_pts = [sphere_pt(SPHERE_R - 0.04, lat, lon0) for lat in lat_steps]
-            sp_dark.add_tube_polyline(rib_pts, 0.028, segs=5, closed=False)
+            # 板の継ぎ目の細い骨
+            rib_pts = [sphere_pt(SPHERE_R + 0.024, lat, lon0) for lat in lat_steps]
+            sp_dark.add_tube_polyline(rib_pts, 0.022, segs=5, closed=False)
 
-            # Dense horizontal short neon rungs across pleated ridge (skipping equatorial band ±14 deg)
-            for lat_r in np.arange(-72.0, 73.0, 4.0):
-                if abs(lat_r) < 13.5:
-                    continue
-                p_a = sphere_pt(SPHERE_R + 0.02, lat_r, lon0 + 1.6)
-                p_c = sphere_pt(SPHERE_R + 0.21, lat_r, lon_mid)
-                p_b = sphere_pt(SPHERE_R + 0.02, lat_r, lon1 - 1.6)
-                b_rung.add_tube_polyline([p_a, p_c, p_b], 0.014, segs=5, closed=False)
-                counts["neon_m"] += float(np.linalg.norm(p_c - p_a) + np.linalg.norm(p_b - p_c))
-                if int(abs(lat_r)) % 12 == 0:
-                    n_c = (p_c - np.array([0, SPHERE_CY, 0]))
-                    add_porcelain_insulator(hw_ceramic, hw_brass, p_c - (n_c / np.linalg.norm(n_c)) * 0.07, n_c, height=0.065)
-                    counts["insulators"] += 1
-
-        # 1960s 8-Way Red & White Crown Turret + Central Finial
+        # 頂部: 下の段に白い灯10個、上の段に赤と電球色の灯10個
         cr_dark = get_b("TopSpireBeacon", "steel_dark")
+        cr_frame = get_b("TopSpireBeacon", "steel_painted")
         cr_white = get_b("TopSpireBeacon", "neon_white")
-        cr_pink = get_b("TopSpireBeacon", "neon_rose_pink")
-        cr_dark.add_cylinder_between([0, y_base - 0.12, 0], [0, y_base + 0.22, 0], 1.35, 1.35, segs=24, cap=True)
-        cr_dark.add_cylinder_between([0, y_base + 0.22, 0], [0, y_base + 2.85, 0], 0.075, 0.018, segs=10, cap=True)
-        for ci in range(16):
-            ang = ci * 2 * math.pi / 16
-            r_c = 1.18 if ci % 2 == 0 else 0.92
-            h_c = 1.65 if ci % 2 == 0 else 1.25
-            b_cn = cr_pink if ci % 2 == 0 else cr_white
-            cx, cz = r_c * math.cos(ang), r_c * math.sin(ang)
-            cr_dark.add_cylinder_between([cx, y_base + 0.15, cz], [cx, y_base + 0.15 + h_c, cz], 0.016, 0.016, segs=5)
-            b_cn.add_cylinder_between([cx * 1.04, y_base + 0.22, cz * 1.04], [cx * 1.04, y_base + 0.18 + h_c, cz * 1.04], 0.022, 0.022, segs=6, cap=True)
-            counts["neon_m"] += h_c
+        cr_red = get_b("TopSpireBeacon", "neon_red")
+        cr_warm = get_b("TopSpireBeacon", "neon_warm_gold")
+        cr_dark.add_cylinder_between([0, y_base - 0.12, 0], [0, y_base + 0.02, 0], 1.45, 1.35, segs=24, cap=True)
+        cr_dark.add_cylinder_between([0, y_base - 0.10, 0], [0, y_base + 0.14, 0], 0.34, 0.26, segs=16, cap=True)
+        y_low, y_high, r_low, r_high = y_base + 0.92, y_base + 1.88, 1.48, 1.14
+        cr_frame.add_cylinder_between([0, y_base + 0.14, 0], [0, y_high + 0.16, 0], 0.075, 0.045, segs=12, cap=True)
+        for r_ring, y_ring in ((r_low - 0.10, y_low + 0.14), (r_high - 0.06, y_high - 0.16)):
+            cr_frame.add_tube_polyline([[r_ring * math.cos(a), y_ring, r_ring * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 30, endpoint=False)], 0.020, segs=6, closed=True)
+        for ci in range(10):
+            ang = ci * 2 * math.pi / 10
+            d = np.array([math.cos(ang), 0.0, math.sin(ang)])
+            up = np.array([0.0, 1.0, 0.0])
+            cr_frame.add_cylinder_between(up * (y_low + 0.30), d * (r_low - 0.10) + up * (y_low + 0.14), 0.018, 0.015, segs=6)
+            cr_frame.add_cylinder_between(up * (y_high - 0.30), d * (r_high - 0.06) + up * (y_high - 0.16), 0.016, 0.013, segs=6)
+            cr_frame.add_cylinder_between(d * (r_low - 0.06) + up * (y_low + 0.10), d * r_high + up * (y_high - 0.10), 0.034, 0.030, segs=8)
+            cr_frame.add_cylinder_between(d * r_low + up * (y_low + 0.06), d * r_low + up * (y_low + 0.22), 0.15, 0.05, segs=12, cap=True)
+            cr_white.add_sphere(d * r_low + up * y_low, 0.13)
+            (cr_red if ci % 2 == 0 else cr_warm).add_sphere(d * r_high + up * y_high, 0.105)
+
+        # 脚元の白い灯: 脚ごとに横並び3個と、少し上の1個
+        for li in range(6):
+            ang = li * 2 * math.pi / 6
+            d = np.array([math.cos(ang), 0.0, math.sin(ang)])
+            tv = np.array([-math.sin(ang), 0.0, math.cos(ang)])
+            up = np.array([0.0, 1.0, 0.0])
+            bar = d * 5.52 + up * 1.58
+            cr_frame.add_cylinder_between(bar - tv * 0.48, bar + tv * 0.48, 0.035, 0.035, segs=8, cap=True)
+            cr_frame.add_cylinder_between(bar, d * 5.16 + up * 1.50, 0.028, 0.028, segs=6)
+            for k in (-1, 0, 1):
+                cr_white.add_sphere(bar + tv * (k * 0.34) + up * 0.10, 0.10)
+            cr_frame.add_cylinder_between(d * 4.74 + up * 2.22, d * 4.98 + up * 2.24, 0.022, 0.022, segs=6)
+            cr_white.add_sphere(d * 5.04 + up * 2.24, 0.095)
 
     # =========================================================================
     # 3. EQUATORIAL ROTATING LETTER BAND (1953 Lattice vs 1960s White Drum + Angel)
     # =========================================================================
     eq_box = get_b("EquatorialRotatingBand", "letter_box")
-    eq_face = get_b("EquatorialRotatingBand", "letter_face" if is_1960s else "letter_face_1953")
+    eq_face = get_b("EquatorialRotatingBand", "letter_face_red_60s" if is_1960s else "letter_face_1953")
     eq_neon_r = get_b("EquatorialRotatingBand", "neon_red")
     eq_cer = get_b("EquatorialRotatingBand", "porcelain")
     eq_brs = get_b("EquatorialRotatingBand", "brass_clip")
@@ -1326,103 +1393,121 @@ def build_scene(era="1953"):
             counts["insulators"] += st["insulators"]; counts["boots"] += st["boots"]; counts["neon_m"] += st["neon_m"]
             cur_theta -= d_theta
     else:
-        # 1960s White 11-Row Neon Drum + Rose-Pink Rims + Red Letters + 2x UV-Textured Angel Plaques
-        eq_drum = get_b("EquatorialRotatingBand", "band_drum_white")
-        eq_white_n = get_b("EquatorialRotatingBand", "neon_white")
-        eq_rose_n = get_b("EquatorialRotatingBand", "neon_rose_pink")
+        # 1960s (ADR-005): 赤い地に白い文字の側と、白い地に赤い文字の側。地の管は縦向きで、文字ごとの板に分かれる
+        eq_drum = {"white": get_b("EquatorialRotatingBand", "band_drum_white"), "red": get_b("EquatorialRotatingBand", "band_drum_red")}
+        eq_gap = get_b("EquatorialRotatingBand", "band_gap_dark")
+        eq_tube = {"white": get_b("EquatorialRotatingBand", "neon_white"), "red": get_b("EquatorialRotatingBand", "neon_rose_pink")}
         eq_angel = get_b("EquatorialRotatingBand", "angel_plaque")
+        eq_face_w = get_b("EquatorialRotatingBand", "letter_face_white_60s")
+        eq_neon_w = get_b("EquatorialRotatingBand", "neon_white")
+        half_h = BAND_H_1960S * 0.5
+        th_a = math.pi * 0.98
+        sides = {"red": th_a, "white": th_a - math.pi}
 
-        # Cylindrical white neon drum backing (T5-12: drum surface at BAND_R_1960S - 0.02) + upper/lower dark steel eaves
-        eq_drum.add_cylinder_between([0, SPHERE_CY - BAND_H_1960S * 0.48, 0], [0, SPHERE_CY + BAND_H_1960S * 0.48, 0],
-                                     BAND_R_1960S - 0.02, BAND_R_1960S - 0.02, segs=64, cap=False)
+        def th_of(kind, rel):
+            return sides[kind] - math.radians(rel)
+
+        def add_arc(b_arc, kind, rel0, rel1, r_arc, outward=True):
+            n = max(1, int(math.ceil((rel1 - rel0) / 3.5)))
+            vs, ns, ts = [], [], []
+            for i in range(n + 1):
+                th = th_of(kind, rel0 + (rel1 - rel0) * i / n)
+                d = np.array([math.cos(th), 0.0, math.sin(th)])
+                for y in (-half_h, half_h):
+                    vs.append(d * r_arc + np.array([0.0, SPHERE_CY + y, 0.0]))
+                    ns.append(d if outward else -d)
+            for i in range(n):
+                b0 = i * 2
+                quad = [(b0, b0 + 2, b0 + 3), (b0, b0 + 3, b0 + 1)]
+                ts.extend(quad if outward else [(a, c, b) for a, b, c in quad])
+            b_arc.add_mesh(vs, ns, ts)
+
+        plaque_half = math.degrees(ANGEL_W_1960S * 0.5 / BAND_R_1960S)
+        r_ground = BAND_R_1960S + 0.046
+        for kind, gaps, rel_start, rel_end in (
+            ("red", CARAMEL_GAPS_1960S, 0.0, 180.0 + RED_OVERLAP_DEG_1960S),
+            ("white", CHOCO_GAPS_1960S, RED_OVERLAP_DEG_1960S, 180.0),
+        ):
+            lit, cur = [], rel_start
+            for rel, w in gaps:
+                half = math.degrees(w * 0.5 / BAND_R_1960S)
+                lit.append((cur, rel - half))
+                add_arc(eq_gap, kind, rel - half, rel + half, BAND_R_1960S)
+                cur = rel + half
+            lit.append((cur, rel_end))
+            add_arc(eb_steel, kind, rel_start, rel_end, BAND_R_1960S - 0.15, outward=False)
+            for r0, r1 in lit:
+                add_arc(eq_drum[kind], kind, r0, r1, BAND_R_1960S)
+                n = max(1, int(math.radians(r1 - r0) * BAND_R_1960S / GROUND_PITCH_1960S))
+                for i in range(n):
+                    rel = r0 + (r1 - r0) * (i + 0.5) / n
+                    if min(abs(rel), abs(rel - 180.0)) < plaque_half - 0.6:
+                        continue
+                    th = th_of(kind, rel)
+                    d = np.array([math.cos(th), 0.0, math.sin(th)])
+                    c = d * r_ground + np.array([0.0, SPHERE_CY, 0.0])
+                    hv = np.array([0.0, half_h - 0.05, 0.0])
+                    eq_tube[kind].add_cylinder_between(c - hv, c + hv, 0.019, 0.019, segs=6, cap=True)
+                    counts["neon_m"] += 2.0 * (half_h - 0.05)
+                    if i % 2 == 0:
+                        for y in (-0.62, 0.62):
+                            add_porcelain_insulator(eq_cer, eq_brs, d * BAND_R_1960S + np.array([0.0, SPHERE_CY + y, 0.0]), d, height=0.046)
+                            counts["insulators"] += 1
+            # 上下の縁の管。赤い側は赤、白い側は白
+            for sgn in (-1, 1):
+                rim = []
+                for rel in np.linspace(rel_start + 0.5, rel_end - 0.5, 49):
+                    th = th_of(kind, rel)
+                    rim.append([(BAND_R_1960S + 0.05) * math.cos(th), SPHERE_CY + sgn * (half_h + 0.022), (BAND_R_1960S + 0.05) * math.sin(th)])
+                eq_tube[kind].add_tube_polyline(rim, 0.022, segs=6, closed=False)
+                counts["neon_m"] += math.radians(rel_end - rel_start) * (BAND_R_1960S + 0.05)
+
+        # 帯を支えるレールと腕
         for sgn in (-1, 1):
-            yf = SPHERE_CY + sgn * (BAND_H_1960S * 0.50)
-            fpts = [[(BAND_R_1960S + 0.08) * math.cos(a), yf, (BAND_R_1960S + 0.08) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 64, endpoint=False)]
-            eb_steel.add_tube_polyline(fpts, 0.075, segs=6, closed=True)
-            # Rose-pink top & bottom rim neon rings + 72 seated porcelain insulators (T5-11 / Web T2-02)
-            rpts = [[(BAND_R_1960S + 0.14) * math.cos(a), yf + sgn * 0.02, (BAND_R_1960S + 0.14) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
-            eq_rose_n.add_tube_polyline(rpts, 0.022, segs=6, closed=True)
-            counts["neon_m"] += 2.0 * math.pi * (BAND_R_1960S + 0.14)
-            for k_ins in range(36):
-                ang_i = k_ins * 2.0 * math.pi / 36.0
-                n_i = np.array([math.cos(ang_i), 0.0, math.sin(ang_i)])
-                add_porcelain_insulator(eq_cer, eq_brs, n_i * (BAND_R_1960S - 0.02) + np.array([0.0, yf + sgn * 0.02, 0.0]), n_i, height=0.14)
-                counts["insulators"] += 1
-        # 11 Horizontal white neon rings wrapping drum + 1.5 m black blockout sleeves (T5-11)
-        for ri in range(11):
-            yr = SPHERE_CY - BAND_H_1960S * 0.42 + (ri / 10.0) * (BAND_H_1960S * 0.84)
-            r_row = BAND_R_1960S + 0.028
-            wpts = [[r_row * math.cos(a), yr, r_row * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
-            eq_white_n.add_tube_polyline(wpts, 0.014, segs=5, closed=True)
-            counts["neon_m"] += 2.0 * math.pi * r_row
-            # ~1.5 m glass tube breaks (28 sleeves around 43.5 m circumference)
-            n_breaks = 28
-            for bi in range(n_breaks):
-                a0 = (bi + (0.5 if ri % 2 == 1 else 0.0)) * 2.0 * math.pi / n_breaks
-                da = 0.012
-                p0 = np.array([r_row * math.cos(a0 - da), yr, r_row * math.sin(a0 - da)])
-                p1 = np.array([r_row * math.cos(a0 + da), yr, r_row * math.sin(a0 + da)])
-                eq_wr.add_cylinder_between(p0, p1, 0.019, 0.019, segs=5, cap=True)
+            for r_rail, dy in ((SPHERE_R + 0.42, 0.42), (BAND_R_1960S - 0.20, half_h - 0.14)):
+                eb_steel.add_tube_polyline([[r_rail * math.cos(a), SPHERE_CY + sgn * dy, r_rail * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 64, endpoint=False)], 0.038, segs=6, closed=True)
+            for i in range(24):
+                a = i * 2 * math.pi / 24
+                d = np.array([math.cos(a), 0.0, math.sin(a)])
+                eb_steel.add_cylinder_between(d * (SPHERE_R + 0.42) + np.array([0.0, SPHERE_CY + sgn * 0.42, 0.0]),
+                                              d * (BAND_R_1960S - 0.20) + np.array([0.0, SPHERE_CY + sgn * (half_h - 0.14), 0.0]), 0.034, 0.030, segs=6)
 
-        # 2x 6th-gen Angel Mark backlit plaques at theta = 0° and 180° (T5-08: solid housing + 4 drum standoffs)
-        for ang_a in (0.0, math.pi):
+        # エンゼルの板2枚。帯の高さより大きく、上下にはみ出す
+        for ang_a in (sides["red"], sides["white"]):
             n_a = np.array([math.cos(ang_a), 0.0, math.sin(ang_a)])
-            c_back = n_a * (BAND_R_1960S + 0.178) + np.array([0.0, SPHERE_CY, 0.0])
-            c_a = n_a * (BAND_R_1960S + 0.258) + np.array([0.0, SPHERE_CY, 0.0])
-            # Solid cylindrical lightbox housing behind the backlit disc
-            eb_steel.add_cylinder_between(c_back, c_a - n_a * 0.004, 1.14, 1.14, segs=32, cap=True)
-            eq_angel.add_disc_uv(c_a, n_a, 1.12, segs=32)
-            # 3D metallic bezel ring + outer crimson neon ring + 4 radial drum standoffs
+            c_a = n_a * (BAND_R_1960S + 0.33) + np.array([0.0, SPHERE_CY, 0.0])
+            rot_a = np.array([[n_a[0], 0, -n_a[2]], [0, 1, 0], [n_a[2], 0, n_a[0]]])
+            eb_steel.add_box(c_a - n_a * 0.06, [0.10, ANGEL_H_1960S, ANGEL_W_1960S], rot=rot_a)
+            eq_drum["white"].add_box(c_a - n_a * 0.008, [0.012, ANGEL_H_1960S - 0.12, ANGEL_W_1960S - 0.12], rot=rot_a)
+            eq_angel.add_disc_uv(c_a + n_a * 0.002, n_a, 1.20, segs=32)
             R_a = basis_from_normal(n_a)
             u_a, v_a = R_a[:, 0], R_a[:, 1]
-            bez_pts = [c_a - n_a * 0.02 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.16 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
-            eb_steel.add_tube_polyline(bez_pts, 0.045, segs=6, closed=True)
-            halo_pts = [c_a + n_a * 0.03 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.10 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
+            halo_pts = [c_a + n_a * 0.03 + (u_a * math.cos(t) + v_a * math.sin(t)) * 1.18 for t in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
             eq_neon_r.add_tube_polyline(halo_pts, 0.022, segs=6, closed=True)
-            for s_ang in (math.pi * 0.25, math.pi * 0.75, math.pi * 1.25, math.pi * 1.75):
-                off = (u_a * math.cos(s_ang) + v_a * math.sin(s_ang)) * 0.82
-                eb_steel.add_cylinder_between(
-                    n_a * (BAND_R_1960S - 0.06) + np.array([0.0, SPHERE_CY, 0.0]) + off,
-                    c_back + off,
-                    0.028, 0.028, segs=6, cap=True
-                )
-            counts["neon_m"] += 2.0 * math.pi * 1.10
+            counts["neon_m"] += 2.0 * math.pi * 1.18
+            for su in (-0.72, 0.72):
+                for sv in (-0.72, 0.72):
+                    off = u_a * su + v_a * sv
+                    eb_steel.add_cylinder_between(n_a * (BAND_R_1960S - 0.05) + np.array([0.0, SPHERE_CY, 0.0]) + off, c_a - n_a * 0.11 + off, 0.028, 0.028, segs=6, cap=True)
 
-        # Red channel letters on front & back 140° arcs (clearing the 2 Angel plaques!)
-        front_1960s = [
-            ("森", 1.00, 1.00, 1.02, 0.0), ("永", 1.00, 1.00, 1.02, 0.0),
-            ("ミ", 0.44, 0.54, 0.42, 0.52), ("ル", 0.44, 0.54, 0.42, 0.0), ("ク", 0.44, 0.54, 0.42, -0.52),
-            ("キ", 0.98, 0.98, 1.00, 0.0), ("ャ", 0.82, 0.82, 0.84, 0.0),
-            ("ラ", 0.94, 0.94, 1.00, 0.0), ("メ", 0.94, 0.94, 1.00, 0.0), ("ル", 0.94, 0.94, 1.00, 0.0),
-        ]
-        back_1960s = [
-            ("森", 1.00, 1.00, 1.02, 0.0), ("永", 1.00, 1.00, 1.02, 0.0),
-            ("チ", 1.00, 1.00, 1.00, 0.0), ("ョ", 0.84, 0.84, 0.84, 0.0),
-            ("コ", 0.98, 0.98, 1.00, 0.0), ("レ", 0.98, 0.98, 1.00, 0.0),
-            ("ー", 0.82, 0.84, 0.90, 0.0), ("ト", 0.96, 0.96, 1.00, 0.0),
-        ]
-        for arc_start, arc_span, items in ((math.pi * 0.86, math.pi * 0.72, front_1960s),
-                                           (math.pi * 1.86, math.pi * 0.72, back_1960s)):
-            tw = sum(it[1] for it in items)
-            arc_len = arc_span * BAND_R_1960S
-            sc = (arc_len * 0.94) / tw
-            gap_r = (arc_len * 0.06) / len(items) / BAND_R_1960S
-            cur_th = arc_start
-            for ch, adv_wt, gw_wt, h_sc, y_off in items:
-                cw = gw_wt * sc * 0.88
-                ch_h = LETTER_H_1960S * h_sc
-                d_th = (adv_wt * sc) / BAND_R_1960S + gap_r
-                th_c = cur_th - d_th * 0.5
+        for kind, letters, b_face60, b_neon60 in (
+            ("red", CARAMEL_LETTERS_1960S, eq_face_w, eq_neon_w),
+            ("white", CHOCO_LETTERS_1960S, eq_face, eq_neon_r),
+        ):
+            for ch, rel, width, h_sc, y_off in letters:
                 g = glyphs[ch]
+                gx = [pt[0] for sh in g["shapes"] for pt in sh["outer"]]
+                gy = [pt[1] for sh in g["shapes"] for pt in sh["outer"]]
+                span_y = 0.92 if ch == "ー" else (max(gy) - min(gy))
                 mirrored = {
                     "shapes": [{"outer": [[-x, y] for x, y in reversed(sh["outer"])],
                                 "holes": [[[-x, y] for x, y in reversed(h)] for h in sh["holes"]]} for sh in g["shapes"]],
                     "neon_loops": [[[-x, y] for x, y in reversed(lp)] for lp in g.get("neon_loops", [])],
                 }
-                st = add_curved_channel_letter(eq_box, eq_face, eq_neon_r, eq_cer, eq_brs, eq_bt, eq_wr,
-                                               mirrored, th_c, cw, ch_h, BAND_R_1960S + 0.255, depth=0.20, y_offset=y_off)
+                st = add_curved_channel_letter(eq_box, b_face60, b_neon60, eq_cer, eq_brs, eq_bt, eq_wr,
+                                               mirrored, th_of(kind, rel), width / (max(gx) - min(gx)), LETTER_H_1960S * h_sc / span_y,
+                                               BAND_R_1960S + 0.255, depth=0.16, y_offset=y_off)
                 counts["insulators"] += st["insulators"]; counts["boots"] += st["boots"]; counts["neon_m"] += st["neon_m"]
-                cur_th -= d_th
 
     # =========================================================================
     # 4. 2-ERA GINZA FUJIKOSHI BUILDING + ROOFTOP EQUIPMENT (M-25 / M-26)
@@ -1719,7 +1804,7 @@ def export_glb(nodes, materials, embedded_textures, node_transforms, out_path, e
         f_times = np.array([0.0, 3.5, 7.0, 9.5, 12.0], dtype=np.float32)
         # T5-09: Use exact zero scale [0,0,0] for STEP off keyframes to eliminate glowing-dot artifact at (0,0,0)
         if era == "1960s":
-            # Phase 1-2 off, Phase 3-4 lit (amber alternate 12 stripes)
+            # Phase 1-2 off, Phase 3-4 lit (dark stripes: teal green / yellow green)
             f_scales = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]], dtype=np.float32)
         else:
             # 1953 stars pulse across 12s cam cycle

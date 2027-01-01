@@ -101,7 +101,7 @@ async function init() {
     instBolts: sharedBolts,
     instBoots: sharedBoots,
   };
-  const { gPinion, gWeatherCovers, trussRivetCount, sphereRivetCount1953, transformerCount } = buildLowerTrussAndMaintenance(sharedCtx);
+  const { setEra: setTrussEra, gPinion, gWeatherCovers, trussRivetCount, sphereRivetCount1953, transformerCount } = buildLowerTrussAndMaintenance(sharedCtx);
   const buildingCtrl = buildFujikoshiBuilding(sharedCtx);
   buildHardwareInstances(gHWShared, sharedInsulators, sharedBolts, sharedBoots, mats);
 
@@ -132,10 +132,11 @@ async function init() {
     stripeBrightGroups, stripeDarkGroups,
     instInsulators1960s, instBolts1960s, instBoots1960s,
   };
-  const { crownRed, crownWhite, gAvLight1960s } = buildGlobe1960s(ctx1960s);
+  const { crownRed, crownWhite, crownWarm, legLamp, gAvLight1960s } = buildGlobe1960s(ctx1960s);
   const {
     gBandNeon1960s, gBandWhiteRows1960s, gBandDetail1960s, gBandHW1960s, bandInsList1960s, bandBoltList1960s, bandBootList1960s,
-    bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s, angelFaceMat1960s,
+    bandGroundWhite, bandGroundRed, bandRimWhite1960s, bandRimRed1960s,
+    letterRed1960s, letterWhite1960s, angelRed1960s, angelFaceMat1960s,
   } = buildRotatingLetteringBand1960s(ctx1960s, glyphPaths);
 
   buildHardwareInstances(gHW1960s, instInsulators1960s, instBolts1960s, instBoots1960s, mats);
@@ -156,10 +157,11 @@ async function init() {
     const is53 = (currentEra === '1953');
     gEra1953.visible = is53;
     gEra1960s.visible = !is53;
+    setTrussEra(currentEra);
     if (buildingCtrl && buildingCtrl.setEra) buildingCtrl.setEra(currentEra);
-    // ADR-004: 1953年の架台は明るい塗装、格子のにじみは写真に合わせて弱くする
+    // ADR-004, ADR-005: 1953年の架台は明るい塗装。にじみはどちらの年代も写真に合わせて弱くする
     mats.trussSteel.color.setHex(is53 ? 0xb6bab2 : 0x323740);
-    pipeline.setBloomScale(is53 ? 0.55 : 1.0);
+    pipeline.setBloomScale(is53 ? 0.55 : 0.7);
 
     // Update HUD title & subtitle
     setStat(
@@ -170,7 +172,7 @@ async function init() {
       'hud-sub-title',
       is53
         ? '球体直径 40尺(12.12m) / 36×17格子ネオン＋切り抜き回転文字 / 横山操デザイン'
-        : '球体直径 40尺(12.12m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋6代目エンゼルマーク / 日東広告工業改修'
+        : '球体直径 40尺(12.12m) / 白と緑の縦縞＋赤白の帯＋6代目エンゼルマーク / 日東広告工業改修'
     );
 
     // Update live hardware telemetry (T4-12: dynamic transformer count per era)
@@ -190,8 +192,8 @@ async function init() {
     // Update palette button labels & historical specs panel
     const btnPhoto = document.querySelector('.palette-btn[data-palette="photo"]');
     const btnSeven = document.querySelector('.palette-btn[data-palette="seven"]');
-    if (btnPhoto) btnPhoto.textContent = is53 ? '公式写真準拠' : '記録映像準拠';
-    if (btnSeven) btnSeven.textContent = is53 ? '1954年7色考証' : '2色縦縞カラー考証';
+    if (btnPhoto) btnPhoto.textContent = is53 ? '公式写真準拠' : '写真準拠（緑）';
+    if (btnSeven) btnSeven.textContent = is53 ? '1954年7色考証' : '琥珀色の説';
 
     const specs1953 = document.getElementById('specs-1953');
     const specs1960s = document.getElementById('specs-1960s');
@@ -220,15 +222,23 @@ async function init() {
     stripeDarkGroups,
     gBandWhiteRows1960s,
     bandGroundWhite,
+    bandGroundRed,
+    bandRimWhite1960s,
     bandRimRed1960s,
     letterRed1960s,
+    letterWhite1960s,
     angelRed1960s,
     crownRed,
     crownWhite,
+    crownWarm,
+    legLamp,
     stripeWhiteMat1960s: mats.stripeWhite1960s,
     stripeTealMat1960s: mats.stripeTeal1960s,
+    stripeOliveMat1960s: mats.stripeOlive1960s,
     bandDrumWhiteMat1960s: mats.bandDrumWhite1960s,
+    bandDrumRedMat1960s: mats.bandDrumRed1960s,
     letterFaceRedMat1960s: mats.letterFaceRed1960s,
+    letterFaceWhiteMat1960s: mats.letterFaceWhite1960s,
     angelFaceMat1960s,
     neonCoolBounce: lights.neonCoolBounce,
     neonWarmBounce: lights.neonWarmBounce,

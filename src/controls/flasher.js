@@ -4,13 +4,13 @@ import { NEON_PALETTE, N_MERIDIANS, LAT_DEGS } from '../constants.js';
  * Authentic Showa-era mechanical cam-drum & relay neon flasher controller
  * grounded in archival footage:
  * - 1953 Original: brisk meridian & latitude lattice chase (NEONミュージアム #1 / TBS archival clip)
- * - 1960s-1983 Remodeled: 12-second 4-phase sequence observed in 1963 IMPC, 1964 British Pathé,
- *   1966 8mm Ginza color film, and 1968 TBS Sparkle footage:
- *     Phase 1 (0.0-3.5s): 12 mint-white stripes + white equatorial band & rose-red rim + red letters/Angel ON
- *     Phase 2 (3.5-7.0s): Equatorial band & red rim OFF; red letters & white Angel Mark pop against dark band
- *     Phase 3 (7.0-9.5s): Alternate 12 stripes switch to warm golden-amber; equatorial band & rim back ON
- *     Phase 4 (9.5-12.0s): All 24 vertical stripes lit together + full equatorial band & letters ON
- *     Top Crown (continuous): alternating crimson-red & cool-white beacon tips twinkling (~0.45s beat)
+ * - 1960s-1983 Remodeled: 12-second 4-phase sequence. 順番と間隔は以前の版が1963〜68年の映像から
+ *   読んだもので、ADR-005 の写真では確かめられていない。暗い縞の色だけ写真に合わせた:
+ *     Phase 1 (0.0-3.5s): 白い縞12条 + 帯の地と縁 + 文字とエンゼル（1971年の夜景と同じ状態）
+ *     Phase 2 (3.5-7.0s): 帯の地と縁が消え、文字とエンゼルが残る
+ *     Phase 3 (7.0-9.5s): 白い縞が消え、暗い縞（青緑と黄緑）が光る
+ *     Phase 4 (9.5-12.0s): 24条すべて + 帯と文字（NEOS 137号の夜の写真と同じ状態）
+ *     頂部: 下の段の白い灯と、上の段の赤と電球色の灯が交互に明るくなる
  */
 export function createFlasherController(ctx) {
   const {
@@ -21,10 +21,12 @@ export function createFlasherController(ctx) {
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
     gBandWhiteRows1960s = null,
-    bandGroundWhite, bandRimRed1960s, letterRed1960s, angelRed1960s,
-    crownRed, crownWhite,
-    stripeWhiteMat1960s, stripeTealMat1960s,
-    bandDrumWhiteMat1960s, letterFaceRedMat1960s, angelFaceMat1960s,
+    bandGroundWhite, bandGroundRed, bandRimWhite1960s, bandRimRed1960s,
+    letterRed1960s, letterWhite1960s, angelRed1960s,
+    crownRed, crownWhite, crownWarm, legLamp,
+    stripeWhiteMat1960s, stripeTealMat1960s, stripeOliveMat1960s,
+    bandDrumWhiteMat1960s, bandDrumRedMat1960s,
+    letterFaceRedMat1960s, letterFaceWhiteMat1960s, angelFaceMat1960s,
     // Shared bounce lights & getters
     neonCoolBounce, neonWarmBounce, neonRoofSpill,
     getEra = () => '1960s',
@@ -37,7 +39,10 @@ export function createFlasherController(ctx) {
   let lastInstantSnap = false;
 
   const warmGoldEmissive = new THREE.Color(0xd99b26);
-  const emeraldTealEmissive = new THREE.Color(0x168a68);
+  const tealGreenEmissive = new THREE.Color(0x14936a);
+  const yellowGreenEmissive = new THREE.Color(0x789a3c);
+  // 消えている暗い縞。1971年の夜景では街の明かりを受けて茶色から黒に見える
+  const unlitStripeEmissive = new THREE.Color(0x4a3820);
   const cMintBounce = new THREE.Color(0x9ef5d8);
   const cGoldBounce = new THREE.Color(0xffc64a);
   const cEmeraldBounce = new THREE.Color(0x2ce892);
@@ -247,43 +252,40 @@ export function createFlasherController(ctx) {
       // =====================================================================
       // 1960s-1983 Remodeled Version — Authentic Archival Flashing Sequence
       // =====================================================================
-      const isDualColor = (paletteMode === 'seven');
+      // 'photo' は写真で見える青緑と黄緑。'seven' は、以前の版が1964年の映像から読んだ琥珀色
+      const isAmber = (paletteMode === 'seven');
       const cycleT = ((t % 12.0) + 12.0) % 12.0;
 
       let brightTarget = 1.0;
-      let darkTarget = isDualColor ? 0.88 : 0.0;
+      let darkTarget = 0.92;
       let bandGroundTarget = 1.0;
       let bandRimTarget = 1.0;
       let letterTarget = 1.0;
 
       if (flashMode === 'cam') {
         if (cycleT < 3.5) {
-          // Phase 1 (0.0-3.5s): Classic 12 mint-white stripes + white band & rose-red rim ON
-          // (Matches 1966 8mm footage 00:13.5-00:17.5 & 1971 Wikimedia Ginza night photo)
+          // Phase 1: 白い縞、帯の地と縁、文字（1971年の夜景と同じ状態）
           brightTarget = 1.0;
           darkTarget = 0.0;
           bandGroundTarget = 1.0;
           bandRimTarget = 1.0;
           letterTarget = 1.0;
         } else if (cycleT < 7.0) {
-          // Phase 2 (3.5-7.0s): Equatorial band & rose-red rim OFF; red letters & Angel Mark pop!
-          // (Matches 1966 8mm footage 00:18.0-00:22.0 exact blackout of equatorial band)
+          // Phase 2: 帯の地と縁が消え、文字とエンゼルが残る
           brightTarget = 1.0;
           darkTarget = 0.0;
           bandGroundTarget = 0.0;
           bandRimTarget = 0.0;
           letterTarget = 1.06;
         } else if (cycleT < 9.5) {
-          // Phase 3 (7.0-9.5s): Alternate 12 stripes switch to warm golden-amber; band & rim back ON
-          // (Matches 1964 British Pathé color footage 02:02.3-02:04.0 color shift)
+          // Phase 3: 白い縞が消え、暗い縞が光る。帯は再点灯
           brightTarget = 0.06;
           darkTarget = 1.0;
           bandGroundTarget = 1.0;
           bandRimTarget = 1.0;
           letterTarget = 1.0;
         } else {
-          // Phase 4 (9.5-12.0s): Full 24-stripe all-lit finale + full equatorial band
-          // (Matches 1963 IMPC footage 00:13.5-00:15.5)
+          // Phase 4: 24条すべてと帯が光る
           brightTarget = 1.0;
           darkTarget = 0.92;
           bandGroundTarget = 1.0;
@@ -298,8 +300,7 @@ export function createFlasherController(ctx) {
         letterTarget = 0.0;
       }
 
-      // Distance-based anti-Moiré LOD: smoothly cross-fade sub-pixel horizontal neon rungs &
-      // 11-row equatorial tubes into continuous emissive surfaces when zoomed out (zero Moiré/flicker).
+      // 遠くでは1本ずつの管が画素より細くなってちらつくので、絵柄つきの光る面へなめらかに切り替える
       const rungLod = THREE.MathUtils.smoothstep(cameraRadius, 38, 68);
       const bandRowLod = THREE.MathUtils.smoothstep(cameraRadius, 40, 70);
       const showRungs = rungLod < 0.98;
@@ -311,21 +312,31 @@ export function createFlasherController(ctx) {
       });
 
       stripeDarkGroups.forEach((item) => {
-        if (item.group) item.group.visible = showRungs && (isDualColor || flashMode === 'cam');
-        setPair(item.pair, darkTarget * (1.0 - rungLod * 0.85), 0.92);
+        if (item.group) item.group.visible = showRungs;
+        // 暗い縞は管が見えないほど弱く、板全体がにじんで光る（NEOS 137号の写真）
+        setPair(item.pair, darkTarget * (1.0 - rungLod * 0.85), 0.42);
       });
 
-      // Equatorial white neon ground + rose-crimson upper/lower rim + red letters + Angel Mark
+      // 帯の地、縁、文字、エンゼルの輪
       if (gBandWhiteRows1960s) gBandWhiteRows1960s.visible = showBandRows;
-      setPair(bandGroundWhite, bandGroundTarget * (1.0 - bandRowLod * 0.85), 0.96);
-      setPair(bandRimRed1960s, bandRimTarget, 1.12);
-      setPair(letterRed1960s, letterTarget, 1.15);
-      setPair(angelRed1960s, letterTarget, 1.08);
+      const groundLevel = bandGroundTarget * (1.0 - bandRowLod * 0.85);
+      setPair(bandGroundWhite, groundLevel, 0.96);
+      setPair(bandGroundRed, groundLevel, 0.80);
+      setPair(bandRimWhite1960s, bandRimTarget, 1.0);
+      setPair(bandRimRed1960s, bandRimTarget, 1.0);
+      // 文字は面全体が光って見えるので、輪郭の管は面より目立たせない
+      setPair(letterRed1960s, letterTarget, 0.50);
+      setPair(letterWhite1960s, letterTarget, 0.70);
+      setPair(angelRed1960s, letterTarget, 1.0);
 
-      // Top crown: alternating crimson-red & cool-white beacon tips twinkling (~0.45s relay beat)
+      // 頂部: 下の段の白い灯と、上の段の赤と電球色の灯が交互に明るくなる（間隔は以前の版のまま。推測）
       const crownBeat = ((Math.floor(t * 2.2) % 2) + 2) % 2;
-      setPair(crownRed, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 0 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.sin(t * 3.0))));
-      setPair(crownWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 1 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.cos(t * 3.0))));
+      const crownLevel = (beat) => (flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === beat ? 1.0 : 0.22) : 1.0));
+      setPair(crownWhite, crownLevel(1), 1.3);
+      setPair(crownRed, crownLevel(0), 1.1);
+      setPair(crownWarm, crownLevel(0), 1.1);
+      // 脚元の灯は、点滅の記録がないので点灯中は常時点灯とする（推測）
+      setPair(legLamp, activeFactor, 1.3);
 
       // Surface bounce / backing reflector glow smoothly compensates as sub-pixel rungs fade out
       const isNightLike = envMode !== 'day';
@@ -335,24 +346,26 @@ export function createFlasherController(ctx) {
         const whiteRibbonEmissive = (0.44 + 0.78 * rungLod) * brightTarget * activeFactor * envGlow;
         stripeWhiteMat1960s.emissiveIntensity = isNightLike ? whiteRibbonEmissive : 0.0;
       }
-      if (stripeTealMat1960s) {
-        stripeTealMat1960s.emissive.copy(isDualColor ? emeraldTealEmissive : warmGoldEmissive);
-        const darkRibbonEmissive = (0.03 + (0.38 + 0.68 * rungLod) * darkTarget) * activeFactor * envGlow;
-        stripeTealMat1960s.emissiveIntensity = isNightLike ? darkRibbonEmissive : 0.0;
+      for (const [mat, greenEmissive] of [
+        [stripeTealMat1960s, tealGreenEmissive],
+        [stripeOliveMat1960s, yellowGreenEmissive],
+      ]) {
+        if (!mat) continue;
+        mat.emissive.copy(unlitStripeEmissive).lerp(isAmber ? warmGoldEmissive : greenEmissive, Math.min(1.0, darkTarget * 1.1));
+        mat.emissiveIntensity = isNightLike ? (0.26 + (0.24 + 0.20 * rungLod) * darkTarget) * activeFactor * envGlow : 0.0;
       }
-      if (bandDrumWhiteMat1960s) {
-        const bandEmissive = (0.82 + 0.62 * bandRowLod) * bandGroundTarget * activeFactor * envGlow;
-        bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? bandEmissive : 0.0;
-      }
-      if (letterFaceRedMat1960s) {
-        letterFaceRedMat1960s.emissiveIntensity = isNightLike ? (0.95 * letterTarget * activeFactor * envGlow) : 0.08;
-      }
+      const bandEmissive = (0.66 + 0.62 * bandRowLod) * bandGroundTarget * activeFactor * envGlow;
+      if (bandDrumWhiteMat1960s) bandDrumWhiteMat1960s.emissiveIntensity = isNightLike ? bandEmissive : 0.0;
+      if (bandDrumRedMat1960s) bandDrumRedMat1960s.emissiveIntensity = isNightLike ? bandEmissive * 0.85 : 0.0;
+      const letterFaceLevel = isNightLike ? (1.7 * letterTarget * activeFactor * envGlow) : 0.0;
+      if (letterFaceRedMat1960s) letterFaceRedMat1960s.emissiveIntensity = isNightLike ? letterFaceLevel : 0.08;
+      if (letterFaceWhiteMat1960s) letterFaceWhiteMat1960s.emissiveIntensity = letterFaceLevel * 0.72;
       if (angelFaceMat1960s) {
         // Keep the white Angel Mark plaque illuminated even in Phase 2 (matches 1966 8mm 00:18-00:22)
-        angelFaceMat1960s.emissiveIntensity = isNightLike ? (0.82 * activeFactor * envGlow) : 0.0;
+        angelFaceMat1960s.emissiveIntensity = isNightLike ? (1.25 * activeFactor * envGlow) : 0.0;
       }
 
-      const altStripeCol = isDualColor ? cEmeraldBounce : cGoldBounce;
+      const altStripeCol = isAmber ? cGoldBounce : cEmeraldBounce;
       const stripeMix = darkTarget / Math.max(brightTarget + darkTarget, 0.001);
       if (neonCoolBounce) {
         neonCoolBounce.color.copy(cMintBounce).lerp(altStripeCol, stripeMix);

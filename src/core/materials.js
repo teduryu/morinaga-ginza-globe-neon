@@ -42,6 +42,30 @@ export function createMaterials() {
       color: 0xebede8, metalness: 0.08, roughness: 0.55, envMapIntensity: 0.20,
       emissive: 0xd6eeff, emissiveIntensity: 0.78, side: THREE.DoubleSide,
     }),
+    // ADR-005: 暗い縞の塗りは青緑と赤茶が1つおき（解体中の写真に残る板の色から。並びは推測）
+    stripeOlive1960s: new THREE.MeshStandardMaterial({
+      color: 0x7d5a4a, metalness: 0.14, roughness: 0.68, envMapIntensity: 0.18,
+      emissive: 0x2a1c0c, emissiveIntensity: 0.10, side: THREE.DoubleSide,
+    }),
+    bandDrumRed1960s: new THREE.MeshStandardMaterial({
+      color: 0xb8383c, metalness: 0.06, roughness: 0.56, envMapIntensity: 0.16,
+      emissive: 0xf0204a, emissiveIntensity: 0.60, side: THREE.DoubleSide,
+    }),
+    // 板と板のすき間。塗りは同じ色で、光らない
+    bandGapWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0x8d9094, metalness: 0.08, roughness: 0.66, envMapIntensity: 0.14, side: THREE.DoubleSide,
+    }),
+    bandGapRed1960s: new THREE.MeshStandardMaterial({
+      color: 0x6e2426, metalness: 0.08, roughness: 0.66, envMapIntensity: 0.12, side: THREE.DoubleSide,
+    }),
+    letterBoxWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xd6dade, metalness: 0.10, roughness: 0.52, envMapIntensity: 0.18,
+      emissive: 0x2c3034, emissiveIntensity: 0.22, side: THREE.DoubleSide,
+    }),
+    letterFaceWhite1960s: new THREE.MeshStandardMaterial({
+      color: 0xf0f2ee, metalness: 0.06, roughness: 0.48, envMapIntensity: 0.18,
+      emissive: 0xeef6ff, emissiveIntensity: 0.92, side: THREE.DoubleSide,
+    }),
     bandFlangeDark1960s: new THREE.MeshStandardMaterial({
       color: 0x232830, metalness: 0.28, roughness: 0.76, envMapIntensity: 0.15, side: THREE.DoubleSide,
     }),
@@ -116,42 +140,47 @@ export function createMaterials() {
         ctx.fillRect(x, y, 1.0 + rnd() * 2.2, h);
       }
     });
-    // Procedural horizontal neon-rung micro-stripe emissive map (M-10: prevents flat lightbox at mid/far LOD)
-    function makeRungStripeTex(repeatY) {
+    // 遠くで管を描かないときの、縦の管の絵柄（ADR-005）。1枚に8本
+    function makeTubeStripeTex(drawJoints) {
+      const size = 256;
       const c = document.createElement('canvas');
-      c.width = 64; c.height = 256;
+      c.width = size; c.height = size;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#5a5a5a';
-      ctx.fillRect(0, 0, 64, 256);
-      const bands = 8;
-      const pitch = 256 / bands;
-      for (let b = 0; b < bands; b++) {
-        const y0 = b * pitch;
-        const g = ctx.createLinearGradient(0, y0, 0, y0 + pitch);
-        g.addColorStop(0.00, '#444444');
-        g.addColorStop(0.24, '#8c8c8c');
+      const n = drawJoints ? 6 : 8; // 縞は1条に6本、帯は1枚に8本
+      const pitch = size / n;
+      for (let b = 0; b < n; b++) {
+        const g = ctx.createLinearGradient(b * pitch, 0, (b + 1) * pitch, 0);
+        g.addColorStop(0.00, '#505050');
+        g.addColorStop(0.26, '#949494');
         g.addColorStop(0.50, '#ffffff');
-        g.addColorStop(0.76, '#8c8c8c');
-        g.addColorStop(1.00, '#444444');
+        g.addColorStop(0.74, '#949494');
+        g.addColorStop(1.00, '#505050');
         ctx.fillStyle = g;
-        ctx.fillRect(0, y0, 64, pitch);
+        ctx.fillRect(b * pitch, 0, pitch + 1, size);
+      }
+      if (drawJoints) {
+        // 左右の面で半段ずれた継ぎ目
+        ctx.fillStyle = 'rgba(16,16,16,0.72)';
+        ctx.fillRect(0, size * 0.5 - 9, size * 0.5, 18);
+        ctx.fillRect(size * 0.5, 0, size * 0.5, 9);
+        ctx.fillRect(size * 0.5, size - 9, size * 0.5, 9);
       }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(1, repeatY);
+      tex.repeat.set(3, 3); // 塗りの絵柄と同じ繰り返し。形の側の uv はこれを見込んである
       tex.anisotropy = 4;
       return tex;
     }
-    const rungStripeTex = makeRungStripeTex(7.5);
-    const bandRowStripeTex = makeRungStripeTex(1.375); // 8 bands * 1.375 = 11 equatorial rows
+    const stripeTubeTex = makeTubeStripeTex(true);
+    const bandTubeTex = makeTubeStripeTex(false);
 
-    return { steelRough, steelPatina, letterRain, rungStripeTex, bandRowStripeTex };
+    return { steelRough, steelPatina, letterRain, stripeTubeTex, bandTubeTex };
   }
   const weatherTex = buildProceduralWeatherTextures();
-  mats.stripeWhite1960s.emissiveMap = weatherTex.rungStripeTex;
-  mats.stripeTeal1960s.emissiveMap = weatherTex.rungStripeTex;
-  mats.bandDrumWhite1960s.emissiveMap = weatherTex.bandRowStripeTex;
+  mats.stripeWhite1960s.emissiveMap = weatherTex.stripeTubeTex;
+  mats.bandDrumWhite1960s.emissiveMap = weatherTex.bandTubeTex;
+  mats.bandDrumRed1960s.emissiveMap = weatherTex.bandTubeTex;
 
   // 文字ごとに点灯できるよう、文字の面の材質を1文字ずつ複製する（1953年版「文字書」）
   const letterFaceClones = [];
@@ -165,7 +194,7 @@ export function createMaterials() {
     const steelTargets = [
       mats.steelDark, mats.trussSteel, mats.steelPainted, mats.sphereShell,
       mats.transformer, mats.cabinet, mats.grating,
-      mats.stripeWhite1960s, mats.stripeTeal1960s, mats.bandFlangeDark1960s,
+      mats.stripeWhite1960s, mats.stripeTeal1960s, mats.stripeOlive1960s, mats.bandFlangeDark1960s,
     ];
     steelTargets.forEach((m) => {
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
@@ -176,7 +205,8 @@ export function createMaterials() {
     mats.concretePier.map = enabled ? weatherTex.steelPatina : null;
     mats.concretePier.roughnessMap = null;
     mats.concretePier.needsUpdate = true;
-    [mats.letterBox, mats.letterFace, ...letterFaceClones, mats.bandDrumWhite1960s, mats.letterBoxRed1960s, mats.letterFaceRed1960s].forEach((m) => {
+    [mats.letterBox, mats.letterFace, ...letterFaceClones, mats.bandDrumWhite1960s, mats.bandDrumRed1960s,
+      mats.letterBoxRed1960s, mats.letterFaceRed1960s, mats.letterBoxWhite1960s, mats.letterFaceWhite1960s].forEach((m) => {
       m.map = enabled ? weatherTex.letterRain : null;
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
       m.needsUpdate = true;
