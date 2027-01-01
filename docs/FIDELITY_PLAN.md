@@ -11,7 +11,7 @@
 
 ## 進捗サマリー
 
-- **完了**: 24 / 28 (`M-01`〜`M-24` — Phase 0〜4 完了)
+- **完了**: 26 / 28 (`M-01`〜`M-26` — Phase 0〜4 完了 / Phase 5 進行中)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
 - **次フェーズ**: Phase 5（ADR-003 不二越ビル2世代切替・屋上設備＆経年汚し・銀座5丁目路面＆周辺シルエット＆雨夜濡れ反射）
 
@@ -43,7 +43,7 @@
 | **M-22** | Phase 4 | PR #20 | `VERIFIED` | ADR-001確定値に基づく1953年寸法・格子密度・星個数・文字表記の反映 | `src/constants.js`, `globe.js`, `lettering.js` | ADR-001の全仕様と数値がコード・HUD・READMEで一致する |
 | **M-23** | Phase 4 | PR #21 | `VERIFIED` | 1953年版「30段銅フィンガ式点滅（簾落し・横開き・文字書）」シーケンス実装 | `src/controls/flasher.js` | `?t=` 決定論的再生で3様式（簾落し・横開き・文字書）の切替が確認できる |
 | **M-24** | Phase 4 | PR #21 | `VERIFIED` | 東日本50Hz交流（100Hz脈動）・ネオン管 vs 水銀アルゴン管の応答差・接点チャタリング | `src/controls/flasher.js` | 赤系ネオン管と蛍光体管の立ち上がり／残光差、回路間微小位相ズレが再現される |
-| **M-25** | Phase 5 | PR #19 | `TODO` | ADR-003に基づく銀座不二越ビル2世代切替（1953旧ビル／1960〜61年建替9階新ビル） | `src/builders/building.js`, `src/main.js` | 年代切替に連動して土台ビルの階数・外装意匠が切り替わる |
-| **M-26** | Phase 5 | PR #19 | `TODO` | 屋上スラブ防水目地・ドレン・換気ダクト・高架水槽・ペントハウス扉・サビ垂れ/煤汚れ | `src/builders/building.js`, `src/core/materials.js` | 屋上スラブが単色箱でなくなり、昭和ビルの屋上設備と経年汚しが確認できる |
+| **M-25** | Phase 5 | PR #22 | `VERIFIED` | ADR-003に基づく銀座不二越ビル2世代切替（1953旧ビル／1960〜61年建替9階新ビル） | `src/builders/building.js`, `src/main.js` | 年代切替に連動して土台ビルの階数・外装意匠が切り替わる |
+| **M-26** | Phase 5 | PR #22 | `VERIFIED` | 屋上スラブ防水目地・ドレン・換気ダクト・高架水槽・ペントハウス扉・サビ垂れ/煤汚れ | `src/builders/building.js`, `src/core/materials.js` | 屋上スラブが単色箱でなくなり、昭和ビルの屋上設備と経年汚しが確認できる |
 | **M-27** | Phase 5 | PR #20 | `TODO` | 銀座5丁目路面・周辺ビルシルエット（三愛/和光/ソニービル等）・雨夜濡れ反射モード | `src/builders/building.js`, `core/renderer.js`, `main.js`, `index.html` | `GridHelper` を置換し、雨夜プリセットで濡れ路面と屋上水たまりにネオンが反射する |
 | **M-28** | Phase 6 | PR #21 | `TODO` | `build_glb.py` バグ修正・1960年代対応・UV/テクスチャ/ピニオン/点滅アニメ完全同期 | `scripts/build_glb.py` | `--era 1953` / `--era 1960s` 双方の `.glb` と `--preview` がエラーなくWeb版と一致 |
