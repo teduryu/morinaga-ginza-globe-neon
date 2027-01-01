@@ -107,6 +107,7 @@ export function createCameraController(camera, renderer) {
   }, { passive: false });
 
   function setPreset(name) {
+    if (!Object.prototype.hasOwnProperty.call(CAMERA_PRESETS, name)) return false;
     const p = CAMERA_PRESETS[name];
     if (!p) return false;
     camState.goalTheta = p.theta;

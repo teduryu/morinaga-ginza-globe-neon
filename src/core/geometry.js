@@ -180,7 +180,7 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
         imDarkR.setMatrixAt(idx, dummy.matrix);
 
         // U-loop jumper bridging the two electrode boots on the frame side
-        const mJ = new THREE.Matrix4().makeBasis(t, n.clone().negate(), b);
+        const mJ = new THREE.Matrix4().makeBasis(t, n.clone().negate(), b.clone().negate());
         dummy.position.copy(it.pos).addScaledVector(n, -0.052);
         dummy.quaternion.setFromRotationMatrix(mJ);
         dummy.updateMatrix();

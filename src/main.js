@@ -203,6 +203,7 @@ async function init() {
     starNeonGroups,
     letterWhite,
     letterYellow,
+    letterCharGroups,
     spireWhite,
     spireYellow,
     letterFaceMat: mats.letterFace,
@@ -230,6 +231,20 @@ async function init() {
   let rotateOn = true;
   let rotSpeed = 1.0;
   let timeOverride = null;
+  let loopPaused = false;
+
+  function applyDistanceLOD(radius) {
+    buildingCtrl.updateLOD(radius);
+    const hwCheckbox = document.getElementById('lyr-hw');
+    const hwAllowed = !hwCheckbox || hwCheckbox.checked;
+    const showMicroHW = hwAllowed && (radius < 46.0);
+    gHWShared.visible = showMicroHW;
+    gHW.visible = showMicroHW;
+    gBandHW.visible = showMicroHW;
+    gHW1960s.visible = showMicroHW;
+    gBandHW1960s.visible = showMicroHW;
+    if (gBandDetail1960s) gBandDetail1960s.visible = (radius < 42.0);
+  }
 
   function applyEnv(mode) {
     pipeline.setEnvMode(mode);
@@ -399,9 +414,13 @@ async function init() {
     const chk = document.getElementById('chk-rotate');
     if (chk) chk.checked = false;
   }
-  if (urlParams.get('bandAngle')) {
+  const paletteParam = urlParams.get('palette');
+  if (paletteParam === 'photo' || paletteParam === 'seven') {
+    applyPaletteMode(paletteParam);
+  }
+  if (urlParams.get('bandAngle') !== null) {
     const ang = parseFloat(urlParams.get('bandAngle'));
-    if (!Number.isNaN(ang)) {
+    if (Number.isFinite(ang)) {
       gBandRotor.rotation.y = ang;
       gBand.rotation.y = ang;
       gBand1960s.rotation.y = ang;
@@ -423,10 +442,14 @@ async function init() {
     setTimeOverride: (sec) => {
       timeOverride = sec;
       if (sec !== null) {
-        flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true, camCtrl.camState.radius);
+        const radius = camCtrl.update();
+        flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true, radius);
+        applyDistanceLOD(radius);
+        buildingCtrl.updateRain(0.016, sec);
         pipeline.renderFrame();
       }
     },
+    setPaused: (v) => { loopPaused = Boolean(v); },
     setBandAngle: (a) => {
       gBandRotor.rotation.y = a;
       gBand.rotation.y = a;
@@ -442,11 +465,35 @@ async function init() {
     },
     isHDR: pipeline.isHDR,
     camCtrl,
+    getDebugState: () => ({
+      era: currentEra,
+      env: pipeline.getEnvMode(),
+      palette: getPaletteMode(),
+      flashMode: flasherCtrl.getMode(),
+      bandAngle: gBandRotor.rotation.y,
+      cameraPos: [camera.position.x, camera.position.y, camera.position.z],
+      coversVisible: gWeatherCovers.visible,
+      avLight1953Visible: gAvLight1953.visible,
+      avLight1960sVisible: gAvLight1960s.visible,
+      hw1960sVisible: gHW1960s.visible,
+      bandDetail1960sVisible: gBandDetail1960s ? gBandDetail1960s.visible : null,
+      bandWhiteRows1960sVisible: gBandWhiteRows1960s ? gBandWhiteRows1960s.visible : null,
+      stripeBrightVisible: stripeBrightGroups[0]?.group ? stripeBrightGroups[0].group.visible : null,
+      letterCharEmissives1953: letterCharGroups.map((cg) => cg.pair.core.emissiveIntensity),
+      emissives1960s: {
+        stripeWhite: mats.stripeWhite1960s?.emissiveIntensity ?? 0,
+        stripeTeal: mats.stripeTeal1960s?.emissiveIntensity ?? 0,
+        bandDrumWhite: mats.bandDrumWhite1960s?.emissiveIntensity ?? 0,
+        letterFaceRed: mats.letterFaceRed1960s?.emissiveIntensity ?? 0,
+        angelFace: angelFaceMat1960s?.emissiveIntensity ?? 0,
+      },
+    }),
   };
 
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
+    if (loopPaused) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = (timeOverride !== null) ? timeOverride : clock.elapsedTime;
 
@@ -460,18 +507,8 @@ async function init() {
 
     const radius = camCtrl.update();
     flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null, radius);
-    buildingCtrl.updateLOD(radius);
+    applyDistanceLOD(radius);
     buildingCtrl.updateRain(dt, t);
-    // Distance LOD for microscopic hardware & sub-centimeter seam bars to prevent far-view sparkle
-    const hwCheckbox = document.getElementById('lyr-hw');
-    const hwAllowed = !hwCheckbox || hwCheckbox.checked;
-    const showMicroHW = hwAllowed && (radius < 46.0);
-    gHWShared.visible = showMicroHW;
-    gHW.visible = showMicroHW;
-    gBandHW.visible = showMicroHW;
-    gHW1960s.visible = showMicroHW;
-    gBandHW1960s.visible = showMicroHW;
-    if (gBandDetail1960s) gBandDetail1960s.visible = (radius < 42.0);
     pipeline.renderFrame();
   }
 
