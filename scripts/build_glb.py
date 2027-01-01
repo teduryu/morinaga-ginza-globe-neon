@@ -672,7 +672,6 @@ def build_scene(era="1953"):
         "bldg_sash":        {"baseColor": [0.14, 0.15, 0.17, 1.0], "metallic": 0.35, "roughness": 0.65, "emissive": [0.0, 0.0, 0.0]},
         "bldg_win_dark":    {"baseColor": [0.06, 0.08, 0.11, 1.0], "metallic": 0.10, "roughness": 0.25, "emissive": [0.02, 0.03, 0.04]},
         "bldg_win_lit":     {"baseColor": [0.95, 0.86, 0.66, 1.0], "metallic": 0.00, "roughness": 0.25, "emissive": [0.68, 0.56, 0.34]},
-        "bldg_sidewalk":    {"baseColor": [0.25, 0.26, 0.27, 1.0], "metallic": 0.00, "roughness": 0.96, "emissive": [0.0, 0.0, 0.0]},
         "bldg_spandrel":    {"baseColor": [0.13, 0.15, 0.18, 1.0], "metallic": 0.12, "roughness": 0.45, "emissive": [0.0, 0.0, 0.0]},
         "bldg_fascia":      {"baseColor": [1.0, 1.0, 1.0, 1.0],    "metallic": 0.02, "roughness": 0.55, "emissive": [0.18, 0.17, 0.14], "baseColorTexture": "bldg_fascia_tex"},
         "bldg_sign_dark":   {"baseColor": [1.0, 1.0, 1.0, 1.0],    "metallic": 0.10, "roughness": 0.65, "emissive": [0.08, 0.08, 0.09], "baseColorTexture": "bldg_sign_tex"},
@@ -696,8 +695,6 @@ def build_scene(era="1953"):
         "neon_deep_blue":   {"baseColor": [0.14, 0.34, 0.96, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.12, 0.30, 0.94]},
         "neon_green":       {"baseColor": [0.18, 0.92, 0.56, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.14, 0.88, 0.52]},
         "safety_yellow":    {"baseColor": [0.95, 0.78, 0.12, 1.0], "metallic": 0.12, "roughness": 0.55, "emissive": [0.0, 0.0, 0.0]},
-        "bldg_road":        {"baseColor": [0.10, 0.11, 0.13, 1.0], "metallic": 0.02, "roughness": 0.88, "emissive": [0.0, 0.0, 0.0]},
-        "streetlamp_glow":  {"baseColor": [1.0, 0.94, 0.78, 1.0],  "metallic": 0.0, "roughness": 0.18, "emissive": [0.98, 0.88, 0.62]},
     }
 
     nodes = {
@@ -1386,37 +1383,12 @@ def build_scene(era="1953"):
     bw_fascia = get_b("FujikoshiBuilding", "bldg_fascia")
     bw_sdark = get_b("FujikoshiBuilding", "bldg_sign_dark")
     bw_sneon = get_b("FujikoshiBuilding", "bldg_sign_neon")
-    bw_walk = get_b("FujikoshiBuilding", "bldg_sidewalk")
     bw_steel = get_b("FujikoshiBuilding", "steel_dark")
 
     BX, BZ = 2.0, -2.0
     BLDG_W, BLDG_D, BLDG_H = 18.0, 17.6, 27.6
     # T5-07: Rooftop waterproof membrane tiled 3x3 matching Web roofTex.repeat.set(3, 3)
     bw_roof.add_box([BX, -0.052, BZ], [BLDG_W - 0.72, 0.095, BLDG_D - 0.72], uv_scale=(3.0, 3.0))
-    # T5-10: Ginza 5-chome streetscape — asphalt roadbed (y=-27.62), raised granite sidewalks (y=-27.525), globe streetlamps & neighbor buildings
-    bw_road = get_b("FujikoshiBuilding", "bldg_road")
-    bw_lamp = get_b("FujikoshiBuilding", "streetlamp_glow")
-    bw_road.add_box([BX, -27.72, BZ], [96.0, 0.20, 96.0])
-    bw_walk.add_box([BX, -27.525, BZ], [24.0, 0.18, 22.0])
-    # Opposite Harumi-dori & Suzuran-dori sidewalks
-    bw_walk.add_box([BX, -27.525, BZ + 29.0], [92.0, 0.18, 8.0])
-    bw_walk.add_box([BX + 26.0, -27.525, BZ], [8.0, 0.18, 92.0])
-    # Vintage Ginza globe streetlamps along Harumi-dori (+Z) & Suzuran-dori (+X)
-    for lx, lz in ((-5.5, 8.8), (1.5, 8.8), (8.5, 8.8), (12.8, 3.5), (12.8, -4.5)):
-        bw_steel.add_cylinder_between([lx, -27.44, lz], [lx, -22.20, lz], 0.075, 0.055, segs=8, cap=True)
-        bw_lamp.add_sphere([lx, -22.00, lz], 0.26, lat_s=8, lon_s=12)
-    # Neighboring Ginza 4-5 chome commercial building silhouettes across the avenues
-    for nx, nz, nw, nh, nd in (
-        (-21.0, -4.0, 14.0, 24.0, 16.0),
-        (28.0, -3.0, 14.0, 26.0, 18.0),
-        (-10.0, 34.0, 16.0, 22.0, 12.0),
-        (14.0, 34.0, 16.0, 25.0, 12.0),
-    ):
-        bw_stone.add_box([nx, -27.62 + nh * 0.5, nz], [nw, nh, nd])
-        for nfl in range(1, int(nh // 3.4)):
-            ny = -27.62 + nfl * 3.4 + 1.2
-            bw_wlit.add_box([nx, ny, nz + (nd * 0.5 + 0.04 if nz < 0 else -nd * 0.5 - 0.04)], [nw * 0.78, 0.95, 0.04])
-
     # T5-10: Non-overlapping rooftop parapet walls & coping stone (y = 0..1.24)
     p_mat = bw_white60 if is_1960s else bw_wall
     p_cop = bw_white60 if is_1960s else bw_stone
