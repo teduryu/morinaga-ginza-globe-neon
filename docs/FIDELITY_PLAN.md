@@ -11,7 +11,7 @@
 
 ## 進捗サマリー
 
-- **完了**: 12 / 28 (`M-01`〜`M-12` — Phase 0〜2 完了)
+- **完了**: 15 / 28 (`M-01`〜`M-15` — Phase 0〜2 完了 / Phase 3 進行中)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
 - **次フェーズ**: Phase 3（1960年代碍子/ブーツ・1.5m分割＆黒塗り遮光・250台GTO配線・防雨カバー＆点滅器室）
 
@@ -31,9 +31,9 @@
 | **M-10** | Phase 2 | PR #15 | `VERIFIED` | 1960年代中距離LOD (`radius 32〜60m`) のベタ発光化を緩和する縞/粒状シェーダー | `src/controls/flasher.js`, `src/core/materials.js` | デフォルト `bldg` 画角 (`radius=56`) でもネオン管の縞感・キラめきが維持される |
 | **M-11** | Phase 2 | PR #16 | `VERIFIED` | `renderer.shadowMap.enabled = true` と鉄骨・屋上へのソフトシャドウ導入 | `src/core/renderer.js`, `src/builders/*` | 昼間・夕景・夜景でシャドウアクネなくトラスと屋上に影が落ちる |
 | **M-12** | Phase 2 | PR #16 | `VERIFIED` | フェーズ連動の外部動的色バウンス光源群（トラス・リブ・屋上パラペットへの照り返し） | `src/core/renderer.js`, `src/controls/flasher.js` | 1960年代Phase 2消灯・Phase 3アンバー切替に応じて屋上と鉄骨の反射色が変化する |
-| **M-13** | Phase 3 | PR #15 | `TODO` | 1960年代版2,976本水平ネオン段への3段笠碍子＆電極ブーツのインスタンシング配置 | `src/builders/globe1960s.js` | 近接時に水平ネオン管が宙に浮いておらず、LOD制御でFPS低下を抑える |
-| **M-14** | Phase 3 | PR #15 | `TODO` | 1960年代版頂部クラウン＆赤道11段白リング・ローズ縁リングへの碍子・電極ブーツ追加 | `src/builders/globe1960s.js`, `lettering1960s.js` | 頂部クラウンおよび赤道全リングに物理支持具と電極ブーツが配置される |
-| **M-15** | Phase 3 | PR #15 | `TODO` | 6代目エンゼルマーク盤面の立体外枠フレーム・固定ビス・内照蛍光灯の輝度ムラ表現 | `src/builders/lettering1960s.js` | 近接視点で内照盤面の枠厚み・ビス留め・拡散ムラの質感を確認できる |
+| **M-13** | Phase 3 | PR #17 | `VERIFIED` | 1960年代版2,976本水平ネオン段への3段笠碍子＆電極ブーツのインスタンシング配置 | `src/builders/globe1960s.js` | 近接時に水平ネオン管が宙に浮いておらず、LOD制御でFPS低下を抑える |
+| **M-14** | Phase 3 | PR #17 | `VERIFIED` | 1960年代版頂部クラウン＆赤道11段白リング・ローズ縁リングへの碍子・電極ブーツ追加 | `src/builders/globe1960s.js`, `lettering1960s.js` | 頂部クラウンおよび赤道全リングに物理支持具と電極ブーツが配置される |
+| **M-15** | Phase 3 | PR #17 | `VERIFIED` | 6代目エンゼルマーク盤面の立体外枠フレーム・固定ビス・内照蛍光灯の輝度ムラ表現 | `src/builders/lettering1960s.js` | 近接視点で内照盤面の枠厚み・ビス留め・拡散ムラの質感を確認できる |
 | **M-16** | Phase 3 | PR #16 | `TODO` | 文字・リングネオン管の約1.5m単位物理分割＋折り返し部の黒塗り遮光ペイント | `src/core/geometry.js`, `lettering.js`, `lettering1960s.js` | 連続発光ループではなく分割管と黒塗り渡り部が近接で確認できる |
 | **M-17** | Phase 3 | PR #16 | `TODO` | 250台ネオントランスのブッシングからプルボックス・電極への高圧GTOケーブル配線 | `src/builders/truss.js` | 250台トランスの碍子ブッシングが高圧GTOケーブルで系統接続されている |
 | **M-18** | Phase 3 | PR #16 | `TODO` | 箱文字の板金フランジビス・継ぎ目・文字別UVオフセット＆角部塗装剥がれウェザリング | `src/builders/lettering.js`, `lettering1960s.js`, `core/materials.js` | 隣接文字間で雨だれが反復せず、板金継ぎ目とフランジ留め具が確認できる |
