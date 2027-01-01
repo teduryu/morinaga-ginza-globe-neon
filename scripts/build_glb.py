@@ -23,7 +23,7 @@ import struct
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import Polygon
 from shapely.ops import triangulate
 
@@ -75,7 +75,7 @@ class MeshBuilder:
         self.idx.append(t + base)
         self.vcount += len(v)
 
-    def add_box(self, center, size, rot=None):
+    def add_box(self, center, size, rot=None, uv_scale=(1.0, 1.0)):
         """Add an oriented box centered at `center` with dimensions (sx, sy, sz)."""
         hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
         faces = [
@@ -87,7 +87,8 @@ class MeshBuilder:
             ([0, -1, 0], [(-hx, -hy, -hz), (hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz)]),
         ]
         verts, norms, uvs, tris = [], [], [], []
-        quad_uv = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+        su, sv = uv_scale
+        quad_uv = [(0.0, sv), (su, sv), (su, 0.0), (0.0, 0.0)]
         for fi, (n, quad) in enumerate(faces):
             b = fi * 4
             for qi, qv in enumerate(quad):
@@ -275,6 +276,26 @@ class MeshBuilder:
                     tris.append((a, c, d))
         self.add_mesh(verts, norms, tris)
 
+    def add_quad_uv(self, center, normal_dir, width, height, uv_scale=(1.0, 1.0)):
+        """Add a single-sided UV-mapped rectangular quad facing normal_dir (for signage/fascia front faces)."""
+        n = np.asarray(normal_dir, dtype=np.float64)
+        n /= np.linalg.norm(n)
+        R = basis_from_normal(n)
+        u, v = R[:, 0], R[:, 1]
+        c = np.asarray(center, dtype=np.float64)
+        hw, hh = width * 0.5, height * 0.5
+        su, sv = uv_scale
+        verts = [
+            c - u * hw - v * hh,
+            c + u * hw - v * hh,
+            c + u * hw + v * hh,
+            c - u * hw + v * hh,
+        ]
+        norms = [n, n, n, n]
+        uvs = [(0.0, sv), (su, sv), (su, 0.0), (0.0, 0.0)]
+        tris = [(0, 1, 2), (0, 2, 3)]
+        self.add_mesh(verts, norms, tris, uvs=uvs)
+
     def add_disc_uv(self, center, normal_dir, radius, segs=32):
         """Add an oriented UV-mapped circular disc (for 1960s Angel Mark plaques)."""
         n = np.asarray(normal_dir, dtype=np.float64)
@@ -352,28 +373,43 @@ def generate_embedded_textures():
         dr.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=col)
     textures["bldg_roof_tex"] = make_png_bytes(img_r)
 
-    # 2) 1F white marble fascia texture (512x64)
-    img_f = Image.new("RGB", (512, 64), (234, 229, 218))
+    def load_ja_font(px_size):
+        candidates = [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
+            "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        ]
+        for fp in candidates:
+            if os.path.exists(fp):
+                try:
+                    return ImageFont.truetype(fp, px_size)
+                except Exception:
+                    pass
+        return ImageFont.load_default()
+
+    # 2) 1F white marble fascia texture (1024x128) with crisp Kanji "山一證券　銀座営業所" (T5-07)
+    img_f = Image.new("RGB", (1024, 128), (234, 229, 218))
     df = ImageDraw.Draw(img_f)
-    df.rectangle([0, 0, 512, 5], fill=(195, 188, 174))
-    df.rectangle([0, 59, 512, 64], fill=(175, 168, 154))
-    # Stylized architectural sign lettering bars for 山一證券 銀座営業所
-    for i in range(9):
-        bx = 44 + i * 48
-        df.rectangle([bx, 18, bx + 26, 46], fill=(42, 46, 56))
-        df.rectangle([bx + 5, 23, bx + 21, 41], fill=(234, 229, 218))
-        df.rectangle([bx + 9, 27, bx + 17, 37], fill=(42, 46, 56))
+    df.rectangle([0, 0, 1024, 8], fill=(195, 188, 174))
+    df.rectangle([0, 120, 1024, 128], fill=(175, 168, 154))
+    f_horiz = load_ja_font(62)
+    fascia_text = "山一證券　銀座営業所"
+    bbox = df.textbbox((0, 0), fascia_text, font=f_horiz)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    df.text(((1024 - tw) // 2 - bbox[0], (128 - th) // 2 - bbox[1]), fascia_text, fill=(38, 42, 52), font=f_horiz)
     textures["bldg_fascia_tex"] = make_png_bytes(img_f)
 
-    # 3) Vertical corner sign texture (128x512)
-    img_s = Image.new("RGB", (128, 512), (42, 48, 56))
+    # 3) Vertical corner sign texture (256x1024) with crisp vertical Kanji "山一證券銀座営業所" (T5-07)
+    img_s = Image.new("RGB", (256, 1024), (36, 42, 50))
     ds = ImageDraw.Draw(img_s)
-    ds.rectangle([6, 6, 122, 506], outline=(205, 198, 186), width=3)
-    for i in range(9):
-        by = 36 + i * 50
-        ds.rectangle([28, by, 100, by + 32], fill=(214, 208, 194))
-        ds.rectangle([38, by + 7, 90, by + 25], fill=(42, 48, 56))
-        ds.rectangle([48, by + 12, 80, by + 20], fill=(214, 208, 194))
+    ds.rectangle([10, 10, 246, 1014], outline=(212, 206, 194), width=5)
+    f_vert = load_ja_font(78)
+    for idx_ch, ch in enumerate("山一證券銀座営業所"):
+        bb = ds.textbbox((0, 0), ch, font=f_vert)
+        cw, ch_h = bb[2] - bb[0], bb[3] - bb[1]
+        cy_slot = 54 + idx_ch * 102
+        ds.text(((256 - cw) // 2 - bb[0], cy_slot + (92 - ch_h) // 2 - bb[1]), ch, fill=(228, 222, 208), font=f_vert)
     textures["bldg_sign_tex"] = make_png_bytes(img_s)
 
     # 4) 1960s 6th-gen Morinaga Angel Mark backlit plaque (512x512)
@@ -656,6 +692,12 @@ def build_scene(era="1953"):
         "neon_mint_white":  {"baseColor": [0.84, 1.0, 0.94, 1.0],  "metallic": 0.0, "roughness": 0.15, "emissive": [0.82, 1.0, 0.92]},
         "neon_warm_gold":   {"baseColor": [1.0, 0.82, 0.40, 1.0],  "metallic": 0.0, "roughness": 0.15, "emissive": [1.0, 0.78, 0.32]},
         "neon_yellow":      {"baseColor": [1.0, 0.86, 0.18, 1.0],  "metallic": 0.0, "roughness": 0.15, "emissive": [1.0, 0.82, 0.12]},
+        "neon_blue":        {"baseColor": [0.24, 0.68, 1.0, 1.0],  "metallic": 0.0, "roughness": 0.15, "emissive": [0.20, 0.64, 1.0]},
+        "neon_deep_blue":   {"baseColor": [0.14, 0.34, 0.96, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.12, 0.30, 0.94]},
+        "neon_green":       {"baseColor": [0.18, 0.92, 0.56, 1.0], "metallic": 0.0, "roughness": 0.15, "emissive": [0.14, 0.88, 0.52]},
+        "safety_yellow":    {"baseColor": [0.95, 0.78, 0.12, 1.0], "metallic": 0.12, "roughness": 0.55, "emissive": [0.0, 0.0, 0.0]},
+        "bldg_road":        {"baseColor": [0.10, 0.11, 0.13, 1.0], "metallic": 0.02, "roughness": 0.88, "emissive": [0.0, 0.0, 0.0]},
+        "streetlamp_glow":  {"baseColor": [1.0, 0.94, 0.78, 1.0],  "metallic": 0.0, "roughness": 0.18, "emissive": [0.98, 0.88, 0.62]},
     }
 
     nodes = {
@@ -698,8 +740,9 @@ def build_scene(era="1953"):
     n_legs = 6
     y_cradle = SPHERE_CY - SPHERE_R * math.sin(math.radians(50))
     r_cradle = SPHERE_R * math.cos(math.radians(50))
-    y_tiers = [0.95, 0.5 * (0.95 + y_cradle - 0.30), y_cradle - 0.30]
-    r_tiers = [r_cradle + 1.84, r_cradle + 0.92, r_cradle]
+    # T5-12: Exact Web truss.js tier elevations & radii
+    y_tiers = [0.95, 2.75, 4.65]
+    r_tiers = [5.35, 4.43, 3.51]
 
     tier_pts = []
     for y, r in zip(y_tiers, r_tiers):
@@ -846,19 +889,29 @@ def build_scene(era="1953"):
         m_brass.add_tube_polyline(guard_l, 0.016, segs=5)
         m_brass.add_tube_polyline(guard_r, 0.016, segs=5)
 
-    # Rooftop Flasher Shack (点滅器室, M-20) + Copper Lightning Grounding Conductor
-    m_tx.add_box([-3.6, 1.15, -6.2], [2.4, 2.3, 1.9])
-    m_steel.add_box([-3.6, 2.34, -6.2], [2.66, 0.12, 2.16])
+    # Rooftop Flasher Shack (点滅器室, T5-12 synced to Web T3-05 (-5.45, 0, -5.25)) + Copper Lightning Conductor
+    sh_ang = math.pi * 0.22
+    rot_sh = np.array([[math.cos(sh_ang), 0, -math.sin(sh_ang)], [0, 1, 0], [math.sin(sh_ang), 0, math.cos(sh_ang)]])
+    m_tx.add_box([-5.45, 1.125, -5.25], [2.35, 2.25, 1.95], rot=rot_sh)
+    m_steel.add_box([-5.45, 2.30, -5.25], [2.75, 0.12, 2.40], rot=rot_sh)
     m_copper.add_cylinder_between([0.22, 0.0, 0.0], [0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0], 0.014, 0.014, segs=6)
 
-    # 250 Distributed 15kV Magnetic Potted Neon Transformers
+    # 250 Distributed 15kV Magnetic Potted Neon Transformers + GTO HV Cables (T5-11)
+    m_gto = get_b("MaintenanceAndPower250Tx", "hv_wire")
     def add_tx_unit(pos, ang_rad):
         rot_y = np.array([[math.cos(ang_rad), 0, -math.sin(ang_rad)], [0, 1, 0], [math.sin(ang_rad), 0, math.cos(ang_rad)]])
         m_tx.add_box(pos, [0.125, 0.125, 0.28], rot=rot_y)
         tv = np.array([-math.sin(ang_rad), 0.0, math.cos(ang_rad)])
+        rv = np.array([math.cos(ang_rad), 0.0, math.sin(ang_rad)])
         for bz in (-0.075, 0.075):
             bp0 = np.array(pos) + tv * bz + np.array([0.0, 0.06, 0.0])
-            m_cer.add_cylinder_between(bp0, bp0 + np.array([0.0, 0.075, 0.0]), 0.020, 0.015, segs=6, cap=True)
+            bp1 = bp0 + np.array([0.0, 0.075, 0.0])
+            m_cer.add_cylinder_between(bp0, bp1, 0.020, 0.015, segs=6, cap=True)
+            # GTO 15kV high-voltage jumper lead from porcelain bushing to zone conduit
+            p_elbow = bp1 + np.array([0.0, 0.09, 0.0]) - rv * 0.06
+            p_cond = p_elbow - rv * 0.10
+            m_gto.add_cylinder_between(bp1, p_elbow, 0.0085, 0.0085, segs=5)
+            m_gto.add_cylinder_between(p_elbow, p_cond, 0.0085, 0.0085, segs=5)
         counts["transformers"] += 1
 
     for i in range(8):
@@ -937,7 +990,50 @@ def build_scene(era="1953"):
         eb_brass.add_box([(R_GEAR + 0.065) * math.cos(a), Y_GEAR, (R_GEAR + 0.065) * math.sin(a)], [0.095, 0.14, 0.062], rot=rot_t)
     for i in range(8):
         a = i * 2 * math.pi / 8
-        eb_steel.add_angle_beam_between([0.55 * math.cos(a), Y_GEAR, 0.55 * math.sin(a)], [R_GEAR * math.cos(a), Y_GEAR, R_GEAR * math.sin(a)], leg_w=0.085, thick=0.014)
+        ca, sa = math.cos(a), math.sin(a)
+        eb_steel.add_angle_beam_between([0.55 * ca, Y_GEAR, 0.55 * sa], [R_GEAR * ca, Y_GEAR, R_GEAR * sa], leg_w=0.085, thick=0.014)
+        # T5-11: 8 rotating upper radial spoke trusses clearing srRoof (matches Web T3-03)
+        p_hub = np.array([0.55 * ca, 10.22, 0.55 * sa])
+        p_rim = np.array([(SPHERE_R + 0.40) * ca, SPHERE_CY + 0.95, (SPHERE_R + 0.40) * sa])
+        p_king = np.array([0.55 * ca, 10.72, 0.55 * sa])
+        p_mid = np.array([3.20 * ca, 10.40, 3.20 * sa])
+        p_out = np.array([(SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa])
+        eb_steel.add_angle_beam_between(p_hub, p_rim, leg_w=0.09, thick=0.014)
+        eb_steel.add_angle_beam_between(p_king, p_mid, leg_w=0.07, thick=0.011)
+        eb_steel.add_angle_beam_between(p_mid, p_out, leg_w=0.07, thick=0.011)
+
+    # T5-11: Weatherproof sheet-metal enclosures (slip-ring drum/roof, ring-gear shroud + safety rim, shifted pinBox)
+    sr_cov = get_b("SlipRingPowerFeed", "steel_painted")
+    sr_yel = get_b("SlipRingPowerFeed", "safety_yellow")
+    sr_cov.add_cylinder_between([0.0, 8.58, 0.0], [0.0, 9.92, 0.0], 0.88, 0.88, segs=24, cap=False)
+    sr_cov.add_cylinder_between([0.0, 9.92, 0.0], [0.0, 10.09, 0.0], 0.94, 0.18, segs=24, cap=True)
+    # Notched outer ring-gear guard shroud (open around +X pinion zone) + safety-yellow lower trim
+    guard_angs = np.linspace(0.24, 2.0 * math.pi - 0.24, 36)
+    guard_pts = [[(R_GEAR + 0.17) * math.cos(a), Y_GEAR + 0.015, (R_GEAR + 0.17) * math.sin(a)] for a in guard_angs]
+    sr_cov.add_tube_polyline(guard_pts, 0.055, segs=6, closed=False)
+    rim_y_pts = [[(R_GEAR + 0.175) * math.cos(a), Y_GEAR - 0.10, (R_GEAR + 0.175) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)]
+    sr_yel.add_tube_polyline(rim_y_pts, 0.018, segs=5, closed=True)
+    sr_cov.add_box([PIN_X + 0.14, 8.68, 0.0], [0.50, 0.88, 0.58])
+    sr_steel.add_box([PIN_X + 0.14, 9.14, 0.0], [0.56, 0.06, 0.64])
+
+    # T5-11: 24 Flanged Guide-Roller Trolley Bogies (12 upper + 12 lower, 70 m/s wind-load mechanics)
+    truss_brass = get_b("SupportTrussPedestal", "brass_clip")
+    for sgn in (-1, 1):
+        y_rol = SPHERE_CY + sgn * 1.24
+        r_rol = SPHERE_R + 0.80
+        for i in range(12):
+            a = ((i + 0.5) * 2.0 * math.pi) / 12.0
+            ca, sa = math.cos(a), math.sin(a)
+            t_vec = np.array([-sa, 0.0, ca])
+            n_vec = np.array([ca, 0.0, sa])
+            p_base = np.array([r_rol * ca, y_rol, r_rol * sa])
+            rot_r = np.array([[ca, 0, -sa], [0, 1, 0], [sa, 0, ca]])
+            truss_steel.add_box(p_base - n_vec * 0.14, [0.24, 0.14, 0.22], rot=rot_r)
+            p_whl = p_base + n_vec * 0.02
+            truss_brass.add_cylinder_between(p_whl - t_vec * 0.045, p_whl + t_vec * 0.045, 0.092, 0.092, segs=10, cap=True)
+            truss_steel.add_cylinder_between(p_whl - t_vec * 0.055, p_whl - t_vec * 0.042, 0.115, 0.115, segs=10, cap=True)
+            truss_steel.add_cylinder_between(p_whl + t_vec * 0.042, p_whl + t_vec * 0.055, 0.115, 0.115, segs=10, cap=True)
+            truss_rivet.add_cylinder_between(p_whl - np.array([0.0, 0.08, 0.0]), p_whl + np.array([0.0, 0.08, 0.0]), 0.052, 0.052, segs=8, cap=True)
 
     # =========================================================================
     # 2. SPHERE MAIN FRAME + TOP SPIRE / CROWN (1953 vs 1960s)
@@ -967,16 +1063,27 @@ def build_scene(era="1953"):
                         sp_rivet.add_sphere(pint + u * du + v * dv + nrm * 0.014, 0.014, lat_s=4, lon_s=6)
                         counts["bolts"] += 1
 
-        sp_neon_w = get_b("SphereMainFrame", "neon_white")
+        # T5-12: Synced 1953 7-color grid (Web globe.js latPalette & merTriplets) + lat_lim=65 for odd meridians
+        lat_mat_names = [
+            "neon_deep_red", "neon_red", "neon_yellow", "neon_blue", "neon_white",
+            "neon_green",
+            "neon_white", "neon_blue", "neon_yellow", "neon_red", "neon_deep_red",
+        ]
+        mer_triplets = [
+            ("neon_blue", "neon_white", "neon_deep_blue"),
+            ("neon_green", "neon_blue", "neon_white"),
+        ]
         for m_idx in range(N_MERIDIANS):
             lon = m_idx * (360.0 / N_MERIDIANS)
-            lat_lim = 75.0 if (m_idx % 2 == 0) else 60.0
+            lat_lim = 75.0 if (m_idx % 2 == 0) else 65.0
             rib_pts = [sphere_pt(SPHERE_R, lat, lon) for lat in np.linspace(-lat_lim, lat_lim, 29)]
             sp_steel.add_tube_polyline(rib_pts, 0.036, segs=5, closed=False)
             seg_lats = np.linspace(-lat_lim, lat_lim, 25)
+            triplet = mer_triplets[m_idx % len(mer_triplets)]
             for trk_i, dlon in enumerate((-0.34, 0.0, 0.34)):
+                b_m_neon = get_b("SphereMainFrame", triplet[trk_i])
                 tube_pts = [sphere_pt(SPHERE_R + 0.068, lat, lon + dlon) for lat in seg_lats]
-                sp_neon_w.add_tube_polyline(tube_pts, 0.014, segs=5, closed=False)
+                b_m_neon.add_tube_polyline(tube_pts, 0.014, segs=5, closed=False)
                 for ii in range(len(tube_pts) - 1):
                     counts["neon_m"] += float(np.linalg.norm(tube_pts[ii + 1] - tube_pts[ii]))
             for k in range(2, len(seg_lats) - 2, 5):
@@ -985,12 +1092,13 @@ def build_scene(era="1953"):
                 add_porcelain_insulator(hw_ceramic, hw_brass, p_rib, n_out, height=0.068)
                 counts["insulators"] += 1
 
-        for lat in LAT_DEGS:
+        for l_idx, lat in enumerate(LAT_DEGS):
             ring_pts = [sphere_pt(SPHERE_R, lat, lon) for lon in np.linspace(0, 360, 48, endpoint=False)]
             sp_steel.add_tube_polyline(ring_pts, 0.040, segs=6, closed=True)
+            b_l_neon = get_b("SphereMainFrame", lat_mat_names[l_idx])
             for dlat in (-0.34, 0.0, 0.34):
                 tube_pts = [sphere_pt(SPHERE_R + 0.098, lat + dlat, lon) for lon in np.linspace(0, 360, 60, endpoint=False)]
-                sp_neon_w.add_tube_polyline(tube_pts, 0.014, segs=5, closed=True)
+                b_l_neon.add_tube_polyline(tube_pts, 0.014, segs=5, closed=True)
                 for ii in range(len(tube_pts)):
                     counts["neon_m"] += float(np.linalg.norm(tube_pts[(ii + 1) % len(tube_pts)] - tube_pts[ii]))
 
@@ -1057,11 +1165,15 @@ def build_scene(era="1953"):
 
             # Pleated ridge shell strip (left slope + right slope)
             verts_p, norms_p, tris_p = [], [], []
+            # T5-12: Match Web globe1960s.js cos(lat) tapered pleat profile (+0.17 ridge / -0.15 valley)
             for k in range(len(lat_steps)):
                 lat = lat_steps[k]
-                pL = sphere_pt(SPHERE_R - 0.08, lat, lon0)
-                pM = sphere_pt(SPHERE_R + 0.14, lat, lon_mid)
-                pR = sphere_pt(SPHERE_R - 0.08, lat, lon1)
+                clat = math.cos(math.radians(lat))
+                r_val = SPHERE_R - 0.15 * clat
+                r_rdg = SPHERE_R + 0.17 * clat
+                pL = sphere_pt(r_val, lat, lon0)
+                pM = sphere_pt(r_rdg, lat, lon_mid)
+                pR = sphere_pt(r_val, lat, lon1)
                 nL = (pL - np.array([0, SPHERE_CY, 0]))
                 nM = (pM - np.array([0, SPHERE_CY, 0]))
                 nR = (pR - np.array([0, SPHERE_CY, 0]))
@@ -1123,7 +1235,7 @@ def build_scene(era="1953"):
     # Shared ADR-001 18-char layout: Front 森永ミルクキャラメル / Back 森永チョコレート
     layout_items_1953 = [
         ("森", 1.00, 1.00, 1.06,  0.00), ("永", 1.00, 1.00, 1.06,  0.00),
-        ("ミ", 0.44, 0.56, 0.44,  0.72), ("ル", 0.44, 0.56, 0.44,  0.00), ("ク", 0.44, 0.56, 0.44, -0.72),
+        ("ミ", 0.52, 0.52, 0.44,  0.72), ("ル", 0.52, 0.52, 0.44,  0.00), ("ク", 0.52, 0.52, 0.44, -0.72),
         ("キ", 1.02, 1.02, 1.04,  0.00), ("ャ", 0.84, 0.84, 0.86,  0.02),
         ("ラ", 0.96, 0.96, 1.04,  0.00), ("メ", 0.96, 0.96, 1.04,  0.00), ("ル", 0.96, 0.96, 1.04,  0.00),
         ("森", 1.00, 1.00, 1.06,  0.00), ("永", 1.00, 1.00, 1.06,  0.00),
@@ -1167,23 +1279,37 @@ def build_scene(era="1953"):
         eq_rose_n = get_b("EquatorialRotatingBand", "neon_rose_pink")
         eq_angel = get_b("EquatorialRotatingBand", "angel_plaque")
 
-        # Cylindrical white neon drum backing + upper/lower dark steel eaves
+        # Cylindrical white neon drum backing (T5-12: drum surface at BAND_R_1960S - 0.02) + upper/lower dark steel eaves
         eq_drum.add_cylinder_between([0, SPHERE_CY - BAND_H_1960S * 0.48, 0], [0, SPHERE_CY + BAND_H_1960S * 0.48, 0],
-                                     BAND_R_1960S - 0.08, BAND_R_1960S - 0.08, segs=64, cap=False)
+                                     BAND_R_1960S - 0.02, BAND_R_1960S - 0.02, segs=64, cap=False)
         for sgn in (-1, 1):
             yf = SPHERE_CY + sgn * (BAND_H_1960S * 0.50)
             fpts = [[(BAND_R_1960S + 0.08) * math.cos(a), yf, (BAND_R_1960S + 0.08) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 64, endpoint=False)]
             eb_steel.add_tube_polyline(fpts, 0.075, segs=6, closed=True)
-            # Rose-pink top & bottom rim neon rings
+            # Rose-pink top & bottom rim neon rings + 72 seated porcelain insulators (T5-11 / Web T2-02)
             rpts = [[(BAND_R_1960S + 0.14) * math.cos(a), yf + sgn * 0.02, (BAND_R_1960S + 0.14) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
             eq_rose_n.add_tube_polyline(rpts, 0.022, segs=6, closed=True)
             counts["neon_m"] += 2.0 * math.pi * (BAND_R_1960S + 0.14)
-        # 11 Horizontal white neon rings wrapping drum
+            for k_ins in range(36):
+                ang_i = k_ins * 2.0 * math.pi / 36.0
+                n_i = np.array([math.cos(ang_i), 0.0, math.sin(ang_i)])
+                add_porcelain_insulator(eq_cer, eq_brs, n_i * (BAND_R_1960S - 0.02) + np.array([0.0, yf + sgn * 0.02, 0.0]), n_i, height=0.14)
+                counts["insulators"] += 1
+        # 11 Horizontal white neon rings wrapping drum + 1.5 m black blockout sleeves (T5-11)
         for ri in range(11):
             yr = SPHERE_CY - BAND_H_1960S * 0.42 + (ri / 10.0) * (BAND_H_1960S * 0.84)
-            wpts = [[(BAND_R_1960S + 0.02) * math.cos(a), yr, (BAND_R_1960S + 0.02) * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
+            r_row = BAND_R_1960S + 0.028
+            wpts = [[r_row * math.cos(a), yr, r_row * math.sin(a)] for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
             eq_white_n.add_tube_polyline(wpts, 0.014, segs=5, closed=True)
-            counts["neon_m"] += 2.0 * math.pi * (BAND_R_1960S + 0.02)
+            counts["neon_m"] += 2.0 * math.pi * r_row
+            # ~1.5 m glass tube breaks (28 sleeves around 43.5 m circumference)
+            n_breaks = 28
+            for bi in range(n_breaks):
+                a0 = (bi + (0.5 if ri % 2 == 1 else 0.0)) * 2.0 * math.pi / n_breaks
+                da = 0.012
+                p0 = np.array([r_row * math.cos(a0 - da), yr, r_row * math.sin(a0 - da)])
+                p1 = np.array([r_row * math.cos(a0 + da), yr, r_row * math.sin(a0 + da)])
+                eq_wr.add_cylinder_between(p0, p1, 0.019, 0.019, segs=5, cap=True)
 
         # 2x 6th-gen Angel Mark backlit plaques at theta = 0° and 180° (T5-08: solid housing + 4 drum standoffs)
         for ang_a in (0.0, math.pi):
@@ -1241,7 +1367,7 @@ def build_scene(era="1953"):
                     "neon_loops": [[[-x, y] for x, y in reversed(lp)] for lp in g.get("neon_loops", [])],
                 }
                 st = add_curved_channel_letter(eq_box, eq_face, eq_neon_r, eq_cer, eq_brs, eq_bt, eq_wr,
-                                               mirrored, th_c, cw, ch_h, BAND_R_1960S + 0.16, depth=0.18, y_offset=y_off)
+                                               mirrored, th_c, cw, ch_h, BAND_R_1960S + 0.255, depth=0.20, y_offset=y_off)
                 counts["insulators"] += st["insulators"]; counts["boots"] += st["boots"]; counts["neon_m"] += st["neon_m"]
                 cur_th -= d_th
 
@@ -1265,8 +1391,54 @@ def build_scene(era="1953"):
 
     BX, BZ = 2.0, -2.0
     BLDG_W, BLDG_D, BLDG_H = 18.0, 17.6, 27.6
-    bw_roof.add_box([BX, -0.052, BZ], [BLDG_W - 0.72, 0.095, BLDG_D - 0.72])
-    bw_walk.add_box([BX, -BLDG_H - 0.25, BZ], [30.0, 0.50, 28.0])
+    # T5-07: Rooftop waterproof membrane tiled 3x3 matching Web roofTex.repeat.set(3, 3)
+    bw_roof.add_box([BX, -0.052, BZ], [BLDG_W - 0.72, 0.095, BLDG_D - 0.72], uv_scale=(3.0, 3.0))
+    # T5-10: Ginza 5-chome streetscape — asphalt roadbed (y=-27.62), raised granite sidewalks (y=-27.525), globe streetlamps & neighbor buildings
+    bw_road = get_b("FujikoshiBuilding", "bldg_road")
+    bw_lamp = get_b("FujikoshiBuilding", "streetlamp_glow")
+    bw_road.add_box([BX, -27.72, BZ], [96.0, 0.20, 96.0])
+    bw_walk.add_box([BX, -27.525, BZ], [24.0, 0.18, 22.0])
+    # Opposite Harumi-dori & Suzuran-dori sidewalks
+    bw_walk.add_box([BX, -27.525, BZ + 29.0], [92.0, 0.18, 8.0])
+    bw_walk.add_box([BX + 26.0, -27.525, BZ], [8.0, 0.18, 92.0])
+    # Vintage Ginza globe streetlamps along Harumi-dori (+Z) & Suzuran-dori (+X)
+    for lx, lz in ((-5.5, 8.8), (1.5, 8.8), (8.5, 8.8), (12.8, 3.5), (12.8, -4.5)):
+        bw_steel.add_cylinder_between([lx, -27.44, lz], [lx, -22.20, lz], 0.075, 0.055, segs=8, cap=True)
+        bw_lamp.add_sphere([lx, -22.00, lz], 0.26, lat_s=8, lon_s=12)
+    # Neighboring Ginza 4-5 chome commercial building silhouettes across the avenues
+    for nx, nz, nw, nh, nd in (
+        (-21.0, -4.0, 14.0, 24.0, 16.0),
+        (28.0, -3.0, 14.0, 26.0, 18.0),
+        (-10.0, 34.0, 16.0, 22.0, 12.0),
+        (14.0, 34.0, 16.0, 25.0, 12.0),
+    ):
+        bw_stone.add_box([nx, -27.62 + nh * 0.5, nz], [nw, nh, nd])
+        for nfl in range(1, int(nh // 3.4)):
+            ny = -27.62 + nfl * 3.4 + 1.2
+            bw_wlit.add_box([nx, ny, nz + (nd * 0.5 + 0.04 if nz < 0 else -nd * 0.5 - 0.04)], [nw * 0.78, 0.95, 0.04])
+
+    # T5-10: Non-overlapping rooftop parapet walls & coping stone (y = 0..1.24)
+    p_mat = bw_white60 if is_1960s else bw_wall
+    p_cop = bw_white60 if is_1960s else bw_stone
+    p_thick = 0.36
+    p_mat.add_box([BX, 0.55, BZ + BLDG_D * 0.5 - p_thick * 0.5], [BLDG_W, 1.10, p_thick])
+    p_mat.add_box([BX, 0.55, BZ - BLDG_D * 0.5 + p_thick * 0.5], [BLDG_W, 1.10, p_thick])
+    p_mat.add_box([BX + BLDG_W * 0.5 - p_thick * 0.5, 0.55, BZ], [p_thick, 1.10, BLDG_D - 2 * p_thick])
+    p_mat.add_box([BX - BLDG_W * 0.5 + p_thick * 0.5, 0.55, BZ], [p_thick, 1.10, BLDG_D - 2 * p_thick])
+    p_cop.add_box([BX, 1.17, BZ + BLDG_D * 0.5 - p_thick * 0.5], [BLDG_W + 0.08, 0.14, p_thick + 0.08])
+    p_cop.add_box([BX, 1.17, BZ - BLDG_D * 0.5 + p_thick * 0.5], [BLDG_W + 0.08, 0.14, p_thick + 0.08])
+    p_cop.add_box([BX + BLDG_W * 0.5 - p_thick * 0.5, 1.17, BZ], [p_thick + 0.08, 0.14, BLDG_D - 2 * p_thick])
+    p_cop.add_box([BX - BLDG_W * 0.5 + p_thick * 0.5, 1.17, BZ], [p_thick + 0.08, 0.14, BLDG_D - 2 * p_thick])
+
+    # T5-10: Exterior steel fire escape on left-rear elevation (-X)
+    fx_esc, fz_esc = BX - BLDG_W * 0.5 - 0.55, BZ - 4.8
+    for fl_e in range(7):
+        ye = -21.8 + fl_e * 3.16
+        bw_steel.add_box([fx_esc, ye, fz_esc], [1.05, 0.06, 2.80])
+        bw_steel.add_box([fx_esc - 0.50, ye + 0.52, fz_esc], [0.04, 1.04, 2.80])
+        if fl_e < 6:
+            bw_steel.add_cylinder_between([fx_esc - 0.15, ye, fz_esc - 1.15], [fx_esc - 0.15, ye + 3.16, fz_esc + 1.15], 0.035, 0.035, segs=5)
+            bw_steel.add_cylinder_between([fx_esc + 0.25, ye, fz_esc - 1.15], [fx_esc + 0.25, ye + 3.16, fz_esc + 1.15], 0.035, 0.035, segs=5)
 
     # Shared rooftop equipment (M-26): 4 roof drains, HVAC ducts, elevated water tank, penthouse steel door
     for dx, dz in ((-6.1, 5.9), (10.1, 5.9), (10.1, -9.9), (-6.1, -9.9)):
@@ -1292,30 +1464,50 @@ def build_scene(era="1953"):
             bw_steel.add_cylinder_between([c0[0], yr_h, c0[1]], [c1[0], yr_h, c1[1]], 0.022, 0.022, segs=5)
 
     z0_f, x0_r = BZ + BLDG_D * 0.5, BX + BLDG_W * 0.5
+    x0_l, z0_b = BX - BLDG_W * 0.5, BZ - BLDG_D * 0.5
     sx_sign, sz_sign = x0_r + 0.22, z0_f - 0.95
-    bw_sdark.add_box([sx_sign, -10.45, sz_sign], [0.34, 23.6, 1.56])
+    # T5-07: Sign housing in untextured dark steel; vertical Kanji UV quad on +X street-facing front face only
+    bw_spand.add_box([sx_sign, -10.45, sz_sign], [0.34, 23.6, 1.56])
+    bw_sdark.add_quad_uv([sx_sign + 0.175, -10.45, sz_sign], [1.0, 0.0, 0.0], 1.52, 23.4)
+    # T5-10: Semicircular arch cap + 16-segment top neon arch framing the corner sign
+    bw_spand.add_cylinder_between([sx_sign - 0.17, 1.35, sz_sign], [sx_sign + 0.17, 1.35, sz_sign], 0.78, 0.78, segs=18, cap=True)
     bw_sneon.add_cylinder_between([sx_sign + 0.21, -22.2, sz_sign + 0.74], [sx_sign + 0.21, 1.35, sz_sign + 0.74], 0.032, 0.032, segs=6)
     bw_sneon.add_cylinder_between([sx_sign + 0.21, -22.2, sz_sign - 0.74], [sx_sign + 0.21, 1.35, sz_sign - 0.74], 0.032, 0.032, segs=6)
+    arch_pts = [[sx_sign + 0.21, 1.35 + 0.74 * math.sin(a), sz_sign + 0.74 * math.cos(a)] for a in np.linspace(0.0, math.pi, 17)]
+    bw_sneon.add_tube_polyline(arch_pts, 0.032, segs=6, closed=False)
 
     if not is_1960s:
-        # 1953 8F dark Fujikoshi Building
+        # 1953 8F dark Fujikoshi Building (T5-07 front-only Kanji fascia + T5-10 side/rear windows)
         bw_wall.add_box([BX, -13.85, BZ], [BLDG_W, BLDG_H - 0.10, BLDG_D])
         bw_stone.add_box([BX, -25.80, BZ], [BLDG_W + 0.16, 3.60, BLDG_D + 0.16])
-        bw_fascia.add_box([BX, -23.325, BZ], [BLDG_W + 0.28, 1.35, BLDG_D + 0.28])
+        bw_white60.add_box([BX, -23.325, BZ], [BLDG_W + 0.28, 1.35, BLDG_D + 0.28])
+        bw_fascia.add_quad_uv([BX, -23.325, z0_f + 0.145], [0.0, 0.0, 1.0], BLDG_W + 0.24, 1.32)
         bw_spand.add_box([BX, -11.45, z0_f + 0.06], [15.4, 22.1, 0.06])
         for fl in range(7):
             yc = -20.95 + fl * 3.16
+            # Front (+Z) 3-bay windows
             for bi, xc in enumerate((BX - 5.05, BX, BX + 5.05)):
                 wb = bw_wlit if ((fl + bi) % 3 != 1) else bw_wdark
                 wb.add_box([xc, yc, z0_f + 0.14], [4.50, 2.24, 0.04])
+                # Rear (-Z) 3-bay windows
+                wb_r = bw_wlit if ((fl + bi + 1) % 3 != 0) else bw_wdark
+                wb_r.add_box([xc, yc, z0_b - 0.06], [4.20, 2.00, 0.04])
+            # Right (+X) & Left (-X) 2-bay ribbon windows
+            for bi, zc in enumerate((BZ + 3.05, BZ - 2.65)):
+                wb_s = bw_wlit if ((fl + bi) % 2 == 0) else bw_wdark
+                wb_s.add_box([x0_r + 0.06, yc, zc], [0.04, 2.06, 4.40])
+                wb_l = bw_wlit if ((fl + bi + 1) % 2 == 0) else bw_wdark
+                wb_l.add_box([x0_l - 0.06, yc, zc], [0.04, 2.06, 4.40])
         bw_wall.add_box([8.20, 2.60, -7.20], [4.80, 5.20, 2.40])
         bw_stone.add_box([8.70, 3.40, -9.47], [3.60, 6.80, 2.06])
     else:
         # 1960-61 Rebuilt SRC 9F White Horizontal Precast Spandrel Fujikoshi Building
         bw_spand.add_box([BX, -13.85, BZ], [BLDG_W, BLDG_H - 0.10, BLDG_D])
         bw_stone.add_box([BX, -25.95, BZ], [BLDG_W + 0.16, 3.30, BLDG_D + 0.16])
-        bw_fascia.add_box([BX, -23.85, BZ], [BLDG_W + 0.28, 1.10, BLDG_D + 0.28])
-        bw_alum60.add_box([BX, -24.18, z0_f + 0.90], [16.8, 0.26, 1.70])
+        bw_white60.add_box([BX, -23.85, BZ], [BLDG_W + 0.28, 1.10, BLDG_D + 0.28])
+        bw_fascia.add_quad_uv([BX, -23.85, z0_f + 0.145], [0.0, 0.0, 1.0], BLDG_W + 0.24, 1.08)
+        # T5-12: Lowered 1F marquee (-24.42) clearing 2F spandrel (matches Web T3-13)
+        bw_alum60.add_box([BX, -24.42, z0_f + 0.90], [16.8, 0.26, 1.70])
         for fl in range(8):
             y_fl = -22.20 + fl * 2.95
             bw_white60.add_box([BX, y_fl - 0.65, BZ], [BLDG_W + 0.26, 1.18, BLDG_D + 0.26])
@@ -1324,6 +1516,17 @@ def build_scene(era="1953"):
                 wb = bw_wlit if ((fl * 3 + bi) % 4 != 2) else bw_wdark
                 wb.add_box([xc, y_fl + 0.42, z0_f + 0.10], [3.70, 1.56, 0.06])
                 bw_alum60.add_box([xc - 1.90, y_fl + 0.42, z0_f + 0.14], [0.08, 1.66, 0.14])
+                # Rear (-Z) continuous ribbon windows
+                wb_r = bw_wlit if ((fl * 2 + bi) % 4 != 1) else bw_wdark
+                wb_r.add_box([xc, y_fl + 0.42, z0_b - 0.08], [3.70, 1.56, 0.06])
+            # Side (+X, -X) continuous ribbon windows
+            for bi in range(4):
+                zc = BZ - 5.7 + bi * 3.8
+                wb_s = bw_wlit if ((fl + bi) % 3 != 1) else bw_wdark
+                wb_s.add_box([x0_r + 0.08, y_fl + 0.42, zc], [0.06, 1.56, 3.50])
+                bw_alum60.add_box([x0_r + 0.12, y_fl + 0.42, zc - 1.80], [0.12, 1.66, 0.08])
+                wb_l = bw_wlit if ((fl + bi + 1) % 3 != 1) else bw_wdark
+                wb_l.add_box([x0_l - 0.08, y_fl + 0.42, zc], [0.06, 1.56, 3.50])
         bw_white60.add_box([8.20, 2.60, -7.20], [4.80, 5.20, 2.40])
         bw_white60.add_box([8.70, 3.40, -9.47], [3.60, 6.80, 2.06])
 
