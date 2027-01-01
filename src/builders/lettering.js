@@ -256,6 +256,10 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const slotScale = (circ * 0.97) / totalW;
   const gapRad = (circ * 0.03) / layout.length / BAND_R;
 
+  // M-23: Per-character neon pairs enable authentic 1953 "文字書" (letter-by-letter write-on)
+  const letterCharGroups = [];
+  let frontOrder = 0;
+  let backOrder = 0;
   let curTh = Math.PI * 0.96;
   let charIdx = 0;
   for (const [ch, advWt, gwWt, hSc, yOff, np] of layout) {
@@ -263,8 +267,16 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     const charH = LETTER_H * hSc;
     const dTh = (advWt * slotScale) / BAND_R + gapRad;
     const thC = curTh - dTh * 0.5;
+    const isFront = (np === letterWhite);
+    const charPair = makeNeonMaterial(
+      NEON_PALETTE.deepRed,
+      isFront ? NEON_PALETTE.deepRed : NEON_PALETTE.yellow
+    );
+    charPair.microVar = 0.96 + ((charIdx * 7) % 9) * 0.01;
+    const orderIdx = isFront ? frontOrder++ : backOrder++;
+    letterCharGroups.push({ pair: charPair, side: isFront ? 'front' : 'back', orderIdx });
     if (GLYPH_PATHS[ch]) {
-      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, np, yOff, charIdx++);
+      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, charPair, yOff, charIdx++);
       const caC = Math.cos(thC), saC = Math.sin(thC);
       addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yRailBot, rCarrier * saC), new THREE.Vector3(rCarrier * caC, yRailTop, rCarrier * saC), 0.028, 0.028, mats.steelDark, 6);
       for (const yrB of [yRailBot, yRailTop]) {
@@ -278,6 +290,6 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
 
   return {
     gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
-    letterWhite, letterYellow,
+    letterWhite, letterYellow, letterCharGroups,
   };
 }
