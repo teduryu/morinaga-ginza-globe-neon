@@ -16,7 +16,7 @@ export function createFlasherController(ctx) {
   const {
     // 1953 Original
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
-    letterWhite, letterYellow, spireWhite, spireYellow,
+    letterWhite, letterYellow, letterCharGroups = [], spireWhite, spireYellow,
     letterFaceMat,
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
@@ -50,27 +50,53 @@ export function createFlasherController(ctx) {
     const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     const glowBase = envMode === 'day' ? 0.04 : (envMode === 'dusk' ? 0.16 : 0.26);
 
-    // Mechanical cam-drum flasher clock (~5.5 contact steps/sec, 32-step drum cycle) for 1953
-    const camStep = Math.floor(t * 5.5);
-    const camPhase = camStep % 32;
-    const phosphorLerp = instantSnap ? 1.0 : Math.min(1.0, dt * 16.0); // ~60ms realistic gas/phosphor afterglow
+    // M-23: 1953 30-step copper-finger cam-drum cycle (12.0 s full cycle = 2.5 steps/s, deterministic with ?t=)
+    //   Steps  0..9  (0.0-4.0s): 簾落し (top-to-bottom latitude curtain drop)
+    //   Steps 10..19 (4.0-8.0s): 横開き (symmetric horizontal meridian opening)
+    //   Steps 20..29 (8.0-12.0s): 文字書 (letter-by-letter write-on + full-lit finale)
+    const camStep30 = Math.floor((((t % 12.0) + 12.0) % 12.0) * 2.5) % 30;
 
     function setPair(pair, targetFactor, emissiveBoost = 1.0) {
       if (!pair) return;
       const tgt = flashMode === 'off' ? 0.0 : targetFactor;
-      if (pair._level === undefined || instantSnap) {
-        pair._level = tgt;
-      } else {
-        pair._level += (tgt - pair._level) * (flashMode === 'cam' ? phosphorLerp : 0.35);
-      }
-      const shimmer = 1.0 + 0.015 * Math.sin(t * 28.0 + (pair.phaseSeed || 0));
-      const f = pair._level * (pair.microVar || 1.0) * shimmer;
       const isRedTube = (
         pair.baseHex === NEON_PALETTE.deepRed ||
         pair.baseHex === NEON_PALETTE.red ||
         pair.baseHex === NEON_PALETTE.crimson ||
         pair.baseHex === NEON_PALETTE.rosePink
       );
+
+      // M-24: Distinct electrical rise/decay kinetics (pure Neon fast strike/cut vs. Hg-Ar phosphor afterglow)
+      // plus copper-finger mechanical relay contact chatter on OFF -> ON transitions
+      if (pair._level === undefined || instantSnap) {
+        pair._level = tgt;
+        pair._prevTgt = tgt;
+        pair._chatterT = 0.0;
+      } else {
+        if (flashMode === 'cam' && (pair._prevTgt || 0) < 0.30 && tgt > 0.70) {
+          pair._chatterT = 0.048; // ~48 ms copper-finger contact bounce window
+        }
+        pair._prevTgt = tgt;
+        const rising = tgt > pair._level;
+        const rate = isRedTube
+          ? (rising ? 48.0 : 34.0)  // Pure neon gas: crisp ~20ms strike / ~30ms cut-off
+          : (rising ? 24.0 : 11.0); // Hg-Ar phosphor: softer ~40ms strike / ~90ms warm afterglow
+        const alpha = Math.min(1.0, dt * (flashMode === 'cam' ? rate : 22.0));
+        pair._level += (tgt - pair._level) * alpha;
+        if (pair._chatterT > 0.0) {
+          pair._chatterT = Math.max(0.0, pair._chatterT - dt);
+        }
+      }
+
+      // M-24: East Japan 50 Hz AC (100 Hz full-wave discharge ripple) with per-circuit phase offset
+      const seed = pair.phaseSeed || 0;
+      const rippleAmp = isRedTube ? 0.032 : 0.011;
+      const acRipple = 1.0 + rippleAmp * Math.sin(t * Math.PI * 200.0 + seed * 3.17);
+      const chatterDip = (pair._chatterT > 0.0 && !instantSnap)
+        ? (1.0 - 0.32 * Math.max(0.0, Math.sin(pair._chatterT * 260.0 + seed)))
+        : 1.0;
+
+      const f = pair._level * (pair.microVar || 1.0) * acRipple * chatterDip;
       pair.core.emissiveIntensity = (isRedTube ? 2.05 : 2.35) * emissiveBoost * f * dayScale;
       pair.glow.opacity = glowBase * (isRedTube ? 1.55 : 1.0) * f;
       if (pair.uNeonLit) {
@@ -89,17 +115,32 @@ export function createFlasherController(ctx) {
     const bounceScale = envMode === 'day' ? 0.08 : (envMode === 'dusk' ? 0.65 : 1.0);
 
     if (era === '1953') {
+      // M-23: 1954 IEEJ primary-paper 30-step copper-finger flasher
+      //   Mode 0 (steps 0..9):   簾落し — North-to-South cascading curtain drop
+      //   Mode 1 (steps 10..19): 横開き — Symmetric horizontal meridian opening
+      //   Mode 2 (steps 20..29): 文字書 — Sequential letter-by-letter write-on + full finale
+      const mode53 = Math.floor(camStep30 / 10); // 0, 1, or 2
+      const subStep = camStep30 % 10;            // 0..9
+      const nLatTiers = 11;                      // LAT_DEGS length (0 = -75° South .. 10 = +75° North)
+      const nMer = 24;
+
       let merSum = 0;
       meridianNeonGroups.forEach((item) => {
         let f = 1.0;
         if (flashMode === 'cam') {
-          if (camPhase >= 28) {
-            f = (camStep % 2 === 0) ? 1.0 : 0.12;
+          if (mode53 === 0) {
+            // 簾落し: subtle shimmer on meridians while latitude curtain drops
+            const ch = (item.mIdx + item.track) % 4;
+            f = (ch === (subStep % 4)) ? 0.85 : 0.22;
+          } else if (mode53 === 1) {
+            // 横開き: symmetric horizontal opening from 0°/180° outward to ±90°
+            const halfM = item.mIdx % (nMer / 2); // 0..11
+            const distFromCenter = Math.min(halfM, (nMer / 2) - halfM); // 0..6
+            const openSpan = Math.min(6, Math.floor((subStep + 1) * 0.72));
+            f = (distFromCenter <= openSpan) ? 1.0 : 0.08;
           } else {
-            const ch = (item.mIdx + item.track * 2) % 6;
-            const activeCh = camStep % 6;
-            const prevCh = (camStep + 5) % 6;
-            f = (ch === activeCh) ? 1.0 : (ch === prevCh ? 0.65 : 0.10);
+            // 文字書: gentle globe backdrop during letter write-on, full blaze on steps 28..29
+            f = (subStep >= 8) ? 1.0 : (((item.mIdx + item.track) % 2 === 0) ? 0.55 : 0.16);
           }
         }
         merSum += f;
@@ -110,12 +151,17 @@ export function createFlasherController(ctx) {
       latitudeNeonGroups.forEach((item) => {
         let f = 1.0;
         if (flashMode === 'cam') {
-          const symBand = item.lIdx < 5 ? item.lIdx : (9 - item.lIdx);
-          const waveBand = (camStep + item.track) % 5;
-          if (camPhase >= 28) {
-            f = 1.0;
+          if (mode53 === 0) {
+            // 簾落し: cascade top (+75°, lIdx=10) down to bottom (-75°, lIdx=0)
+            const topDownIdx = (nLatTiers - 1) - item.lIdx; // 0 (North) .. 10 (South)
+            const dropFront = Math.min(nLatTiers - 1, Math.floor((subStep + 1) * 1.15));
+            f = (topDownIdx <= dropFront) ? 1.0 : 0.06;
+          } else if (mode53 === 1) {
+            // 横開き: alternating latitude bands pulse along with meridian opening
+            f = ((item.lIdx + subStep + item.track) % 3 !== 0) ? 0.92 : 0.24;
           } else {
-            f = (symBand === waveBand || symBand === (waveBand + 4) % 5) ? 1.0 : 0.12;
+            // 文字書: full-lit globe finale on steps 28..29
+            f = (subStep >= 8) ? 1.0 : 0.35;
           }
         }
         latSum += f;
@@ -125,15 +171,40 @@ export function createFlasherController(ctx) {
       starNeonGroups.forEach((item, idx) => {
         let f = 1.0;
         if (flashMode === 'cam') {
-          f = ((camStep + idx) % 3 !== 0) ? 1.0 : 0.18;
+          if (mode53 === 0) {
+            // Upper stars (idx >= 8) ignite earlier during 簾落し
+            const isNorth = idx >= 8;
+            f = (isNorth ? subStep >= 1 : subStep >= 5) ? 1.0 : 0.12;
+          } else if (mode53 === 1) {
+            f = ((camStep30 + idx) % 2 === 0) ? 1.0 : 0.20;
+          } else {
+            f = (subStep >= 8) ? 1.0 : (((camStep30 + idx) % 3 !== 0) ? 0.85 : 0.15);
+          }
         }
         setPair(item.pair, f);
       });
 
+      // M-23: Per-character "文字書" (steps 20..27 sequential write-on, steps 28..29 full hold)
+      let letterAvg = activeFactor;
+      if (letterCharGroups.length > 0) {
+        let lSum = 0;
+        letterCharGroups.forEach((cg) => {
+          let f = activeFactor;
+          if (flashMode === 'cam' && mode53 === 2) {
+            const totalSide = cg.side === 'front' ? 10 : 8;
+            const litCount = subStep >= 8 ? totalSide : Math.ceil(((subStep + 1) / 8) * totalSide);
+            f = (cg.orderIdx < litCount) ? 1.05 : 0.06;
+          }
+          lSum += f;
+          setPair(cg.pair, f);
+        });
+        letterAvg = lSum / letterCharGroups.length;
+      }
       setPair(letterWhite, activeFactor);
       setPair(letterYellow, activeFactor);
+
       if (letterFaceMat) {
-        const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82));
+        const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82)) * Math.max(0.25, letterAvg);
         if (letterFaceMat._glowLevel === undefined || instantSnap) {
           letterFaceMat._glowLevel = targetFaceGlow;
         } else {
@@ -141,8 +212,8 @@ export function createFlasherController(ctx) {
         }
         letterFaceMat.emissiveIntensity = letterFaceMat._glowLevel;
       }
-      setPair(spireWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 0) ? 1.0 : 0.45) : (0.75 + 0.25 * Math.sin(t * 3.5))));
-      setPair(spireYellow, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep % 2 === 1) ? 1.0 : 0.45) : (0.75 + 0.25 * Math.cos(t * 3.5))));
+      setPair(spireWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep30 % 2 === 0) ? 1.0 : 0.40) : (0.75 + 0.25 * Math.sin(t * 3.5))));
+      setPair(spireYellow, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep30 % 2 === 1) ? 1.0 : 0.40) : (0.75 + 0.25 * Math.cos(t * 3.5))));
 
       const merAvg = meridianNeonGroups.length ? (merSum / meridianNeonGroups.length) : 0.5;
       const latAvg = latitudeNeonGroups.length ? (latSum / latitudeNeonGroups.length) : 0.5;

@@ -110,7 +110,7 @@ async function init() {
   const { spireWhite, spireYellow, gAvLight1953 } = buildGlobeAndSpire(ctx1953);
   const {
     gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
-    letterWhite, letterYellow,
+    letterWhite, letterYellow, letterCharGroups,
   } = buildRotatingLetteringBand(ctx1953, glyphPaths);
 
   buildHardwareInstances(gHW, instInsulators, instBolts, instBoots, mats);
