@@ -26,7 +26,7 @@ export function createFlasherController(ctx) {
     stripeWhiteMat1960s, stripeTealMat1960s,
     bandDrumWhiteMat1960s, letterFaceRedMat1960s, angelFaceMat1960s,
     // Shared bounce lights & getters
-    neonCoolBounce, neonWarmBounce,
+    neonCoolBounce, neonWarmBounce, neonRoofSpill,
     getEra = () => '1960s',
     getPaletteMode = () => 'photo',
   } = ctx;
@@ -35,6 +35,14 @@ export function createFlasherController(ctx) {
 
   const warmGoldEmissive = new THREE.Color(0xd99b26);
   const emeraldTealEmissive = new THREE.Color(0x168a68);
+  const cMintBounce = new THREE.Color(0x9ef5d8);
+  const cGoldBounce = new THREE.Color(0xffc64a);
+  const cEmeraldBounce = new THREE.Color(0x2ce892);
+  const cRoseWhiteBounce = new THREE.Color(0xffd6e2);
+  const cCrimsonBounce = new THREE.Color(0xff2622);
+  const cGoldWhiteBounce = new THREE.Color(0xffe6b0);
+  const cCyan53Bounce = new THREE.Color(0x90d8ff);
+  const cWarm53Bounce = new THREE.Color(0xff5a36);
 
   function update(dt, t, envMode, instantSnap = false, cameraRadius = 56) {
     const era = getEra();
@@ -138,8 +146,14 @@ export function createFlasherController(ctx) {
 
       const merAvg = meridianNeonGroups.length ? (merSum / meridianNeonGroups.length) : 0.5;
       const latAvg = latitudeNeonGroups.length ? (latSum / latitudeNeonGroups.length) : 0.5;
-      neonCoolBounce.intensity = (0.28 + 0.42 * merAvg) * bounceScale * activeFactor;
-      neonWarmBounce.intensity = (0.25 + 0.35 * latAvg) * bounceScale * activeFactor;
+      neonCoolBounce.color.copy(cCyan53Bounce);
+      neonWarmBounce.color.copy(cWarm53Bounce);
+      neonCoolBounce.intensity = (0.45 + 0.65 * merAvg) * bounceScale * activeFactor;
+      neonWarmBounce.intensity = (0.38 + 0.55 * latAvg) * bounceScale * activeFactor;
+      if (neonRoofSpill) {
+        neonRoofSpill.color.copy(cWarm53Bounce).lerp(cCyan53Bounce, 0.35);
+        neonRoofSpill.intensity = (0.55 + 0.45 * (0.5 * merAvg + 0.5 * latAvg)) * bounceScale * activeFactor;
+      }
     } else {
       // =====================================================================
       // 1960s-1983 Remodeled Version — Authentic Archival Flashing Sequence
@@ -249,8 +263,22 @@ export function createFlasherController(ctx) {
         angelFaceMat1960s.emissiveIntensity = isNightLike ? (0.82 * activeFactor * envGlow) : 0.0;
       }
 
-      neonCoolBounce.intensity = (0.30 + 0.48 * brightTarget) * bounceScale * activeFactor;
-      neonWarmBounce.intensity = (0.25 + 0.55 * darkTarget + 0.15 * bandRimTarget) * bounceScale * activeFactor;
+      const altStripeCol = isDualColor ? cEmeraldBounce : cGoldBounce;
+      const stripeMix = darkTarget / Math.max(brightTarget + darkTarget, 0.001);
+      neonCoolBounce.color.copy(cMintBounce).lerp(altStripeCol, stripeMix);
+      neonCoolBounce.intensity = (0.42 + 0.72 * Math.max(brightTarget, darkTarget) + 0.25 * brightTarget * darkTarget) * bounceScale * activeFactor;
+
+      // Equatorial / lower hemisphere bounce shifts to deep crimson during Phase 2 band blackout
+      neonWarmBounce.color.copy(cCrimsonBounce).lerp(bandGroundTarget > 0.5 ? (darkTarget > 0.5 ? cGoldWhiteBounce : cRoseWhiteBounce) : cCrimsonBounce, bandGroundTarget);
+      neonWarmBounce.intensity = (0.38 + 0.55 * bandGroundTarget + 0.35 * darkTarget) * bounceScale * activeFactor;
+
+      if (neonRoofSpill) {
+        const roofTargetCol = bandGroundTarget < 0.2
+          ? cCrimsonBounce
+          : (darkTarget > 0.5 ? cGoldWhiteBounce : cRoseWhiteBounce);
+        neonRoofSpill.color.copy(roofTargetCol);
+        neonRoofSpill.intensity = (0.32 + 0.68 * bandGroundTarget + 0.28 * darkTarget) * bounceScale * activeFactor;
+      }
     }
   }
 
