@@ -1,5 +1,5 @@
 import { SPHERE_R, SPHERE_CY, BAND_R, LETTER_H, NEON_PALETTE } from '../constants.js';
-import { addCylinderBetween, addTubePath, basisFromNormal } from '../core/geometry.js';
+import { addCylinderBetween, addTubePath, collectTubeSegmentation, buildTubeBlockoutInstances } from '../core/geometry.js';
 
 /**
  * Builds the equatorial rotating box-lattice ring truss and 1950s Morinaga
@@ -86,13 +86,17 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
 
   // Band-local hardware arrays
   const bandInsList = [];
+  const bandBoltList = [];
   const bandBootList = [];
+  const bandSegList = [];
 
   function cylPt(th, y, r) {
     return new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th));
   }
 
-  function addCurvedChannelLetter(glyph, thCenter, charW, charH, neonPair, yOffset = 0) {
+  function addCurvedChannelLetter(glyph, thCenter, charW, charH, neonPair, yOffset = 0, charIdx = 0) {
+    const uJitter = (charIdx * 0.37) % 1.0;
+    const vJitter = (charIdx * 0.61) % 1.0;
     // Flat polygonal tangent-plane channel letter + crisp white front outline rim lip (彰国社屋上写真完全準拠)
     const rFront = BAND_R;
     const rBack = BAND_R - 0.26;
@@ -116,12 +120,14 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       const faces = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
 
       const all2D = contour.concat(...holeVecs);
-      const posF = [], posB = [], idxF = [], idxB = [];
+      const posF = [], posB = [], uvFB = [], idxF = [], idxB = [];
       for (const v of all2D) {
         const pf = planePt(v.x, v.y, rFront);
         const pb = planePt(v.x, v.y, rBack);
         posF.push(pf.x, pf.y, pf.z);
         posB.push(pb.x, pb.y, pb.z);
+        // M-18: Per-character UV offset prevents identical rain-streak repetition
+        uvFB.push((v.x + 0.5) * 0.85 + uJitter, (v.y + 0.5) * 0.85 + vJitter);
       }
       for (const [a, b, c] of faces) {
         idxF.push(a, c, b);
@@ -129,12 +135,14 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       }
       const geoF = new THREE.BufferGeometry();
       geoF.setAttribute('position', new THREE.Float32BufferAttribute(posF, 3));
+      geoF.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoF.setIndex(idxF);
       geoF.computeVertexNormals();
       gBand.add(new THREE.Mesh(geoF, mats.letterFace));
 
       const geoB = new THREE.BufferGeometry();
       geoB.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3));
+      geoB.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoB.setIndex(idxB);
       geoB.computeVertexNormals();
       gBand.add(new THREE.Mesh(geoB, mats.letterBox));
@@ -142,7 +150,9 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       const allRings = [outer, ...holes];
       for (let ri = 0; ri < allRings.length; ri++) {
         const ring = allRings[ri];
-        const sPos = [], sIdx = [], rimPts = [];
+        const sPos = [], sUv = [], sIdx = [], rimPts = [];
+        let perimAcc = 0;
+        let boltAcc = 0.22;
         for (let i = 0; i < ring.length; i++) {
           const [x0, y0] = ring[i];
           const [x1, y1] = ring[(i + 1) % ring.length];
@@ -150,13 +160,30 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
           const p1f = planePt(x1, y1, rRim);
           const p0b = planePt(x0, y0, rBack);
           const p1b = planePt(x1, y1, rBack);
+          const segD = p0f.distanceTo(p1f);
           rimPts.push(p0f);
           const base = sPos.length / 3;
           sPos.push(p0f.x, p0f.y, p0f.z, p1f.x, p1f.y, p1f.z, p1b.x, p1b.y, p1b.z, p0b.x, p0b.y, p0b.z);
+          sUv.push(
+            perimAcc * 0.6 + uJitter, vJitter + 0.25,
+            (perimAcc + segD) * 0.6 + uJitter, vJitter + 0.25,
+            (perimAcc + segD) * 0.6 + uJitter, vJitter,
+            perimAcc * 0.6 + uJitter, vJitter
+          );
           sIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          // M-18: Sheet-metal trim-cap flange screws along outer letter return lip
+          if (ri === 0) {
+            boltAcc += segD;
+            if (boltAcc >= 0.48) {
+              boltAcc = 0;
+              bandBoltList.push({ pos: p0f.clone(), normal: nOut.clone(), scale: 0.72 });
+            }
+          }
+          perimAcc += segD;
         }
         const geoS = new THREE.BufferGeometry();
         geoS.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+        geoS.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
         geoS.setIndex(sIdx);
         geoS.computeVertexNormals();
         gBand.add(new THREE.Mesh(geoS, mats.letterBox));
@@ -197,6 +224,8 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
       const nPts = evenPts.map(([x, y]) => planePt(-x, y, rNeon));
       const insOffset = rNeon - rFront;
       addNeonTube(gBandNeon, nPts, 0.024, neonPair, true, 1.0, 2.05);
+      // M-16: 1.5 m physical glass-tube segmentation & black blockout sleeves
+      collectTubeSegmentation(nPts, 0.024, true, 1.5, bandSegList);
       let acc = 0;
       for (let i = 0; i < nPts.length; i++) {
         const pA = nPts[i], pB = nPts[(i + 1) % nPts.length];
@@ -228,13 +257,14 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
   const gapRad = (circ * 0.03) / layout.length / BAND_R;
 
   let curTh = Math.PI * 0.96;
+  let charIdx = 0;
   for (const [ch, advWt, gwWt, hSc, yOff, np] of layout) {
     const charW = gwWt * slotScale * 0.93;
     const charH = LETTER_H * hSc;
     const dTh = (advWt * slotScale) / BAND_R + gapRad;
     const thC = curTh - dTh * 0.5;
     if (GLYPH_PATHS[ch]) {
-      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, np, yOff);
+      addCurvedChannelLetter(GLYPH_PATHS[ch], thC, charW, charH, np, yOff, charIdx++);
       const caC = Math.cos(thC), saC = Math.sin(thC);
       addCylinderBetween(gBand, new THREE.Vector3(rCarrier * caC, yRailBot, rCarrier * saC), new THREE.Vector3(rCarrier * caC, yRailTop, rCarrier * saC), 0.028, 0.028, mats.steelDark, 6);
       for (const yrB of [yRailBot, yRailTop]) {
@@ -244,8 +274,10 @@ export function buildRotatingLetteringBand(ctx, GLYPH_PATHS) {
     curTh -= dTh;
   }
 
+  buildTubeBlockoutInstances(gBandHW, bandSegList, mats);
+
   return {
-    gBandNeon, gBandHW, bandInsList, bandBootList,
+    gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
     letterWhite, letterYellow,
   };
 }

@@ -552,7 +552,10 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     for (const ty of [2.62, 3.08]) {
       for (const s of [-0.39, -0.13, 0.13, 0.39]) {
-        txSpecs.push({ pos: new THREE.Vector3(2.15 * Math.cos(a), ty, 2.15 * Math.sin(a)).addScaledVector(tVec, s), yaw: -a });
+        txSpecs.push({
+          pos: new THREE.Vector3(2.15 * Math.cos(a), ty, 2.15 * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: 2.55, conduitR: 2.48,
+        });
       }
     }
   }
@@ -561,19 +564,26 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     for (const ty of [9.26, 9.64]) {
       for (const s of [-0.17, 0.17]) {
-        txSpecs.push({ pos: new THREE.Vector3(5.42 * Math.cos(a), ty, 5.42 * Math.sin(a)).addScaledVector(tVec, s), yaw: -a });
+        txSpecs.push({
+          pos: new THREE.Vector3(5.42 * Math.cos(a), ty, 5.42 * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: 9.15, conduitR: 5.32,
+        });
       }
     }
   }
   for (const sgn of [-1, 1]) {
     const latRad = THREE.MathUtils.degToRad(sgn * 35);
     const rRing = SPHERE_R * Math.cos(latRad) - 0.32;
+    const rCond = SPHERE_R * Math.cos(latRad) - 0.38;
     const yRing = SPHERE_CY + SPHERE_R * Math.sin(latRad);
     for (let i = 0; i < 12; i++) {
       const a = (i * Math.PI * 2) / 12;
       const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
       for (const s of [-0.30, 0.0, 0.30]) {
-        txSpecs.push({ pos: new THREE.Vector3(rRing * Math.cos(a), yRing, rRing * Math.sin(a)).addScaledVector(tVec, s), yaw: -a });
+        txSpecs.push({
+          pos: new THREE.Vector3(rRing * Math.cos(a), yRing, rRing * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: yRing, conduitR: rCond,
+        });
       }
     }
   }
@@ -581,31 +591,74 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const a = (i * Math.PI * 2) / 6;
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     for (const s of [-0.26, 0.0, 0.26]) {
-      txSpecs.push({ pos: new THREE.Vector3(1.68 * Math.cos(a), 15.10, 1.68 * Math.sin(a)).addScaledVector(tVec, s), yaw: -a });
+      txSpecs.push({
+        pos: new THREE.Vector3(1.68 * Math.cos(a), 15.10, 1.68 * Math.sin(a)).addScaledVector(tVec, s),
+        yaw: -a, angle: a, sOff: s, conduitY: 15.18, conduitR: 1.58,
+      });
     }
   }
   const txBodyGeo = new THREE.BoxGeometry(0.125, 0.125, 0.28);
   const txBushGeo = new THREE.CylinderGeometry(0.015, 0.020, 0.075, 6);
+  const txGtoGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 1.0, 5);
+  const txGlandGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.032, 6);
   const txInst = new THREE.InstancedMesh(txBodyGeo, mats.transformer, txSpecs.length);
   const bushInst = new THREE.InstancedMesh(txBushGeo, mats.porcelain, txSpecs.length * 2);
+  // M-17: 2-segment high-voltage GTO lead cables from every bushing to the zone steel conduit ring (500 leads = 1,000 segs)
+  const gtoInst = new THREE.InstancedMesh(txGtoGeo, mats.hvWire, txSpecs.length * 4);
+  const glandInst = new THREE.InstancedMesh(txGlandGeo, mats.steelDark, txSpecs.length * 2);
   const txDummy = new THREE.Object3D();
+  const upY = new THREE.Vector3(0, 1, 0);
+  const segDir = new THREE.Vector3();
+  const segMid = new THREE.Vector3();
+  const setSegMatrix = (inst, index, p0, p1) => {
+    segDir.subVectors(p1, p0);
+    const len = segDir.length();
+    segMid.copy(p0).addScaledVector(segDir, 0.5);
+    txDummy.position.copy(segMid);
+    txDummy.quaternion.setFromUnitVectors(upY, segDir.normalize());
+    txDummy.scale.set(1, Math.max(0.001, len), 1);
+    txDummy.updateMatrix();
+    inst.setMatrixAt(index, txDummy.matrix);
+  };
+
   txSpecs.forEach((sp, idx) => {
     txDummy.position.copy(sp.pos);
     txDummy.rotation.set(0, sp.yaw, 0);
     txDummy.scale.set(1, 1, 1);
     txDummy.updateMatrix();
     txInst.setMatrixAt(idx, txDummy.matrix);
-    const tVec = new THREE.Vector3(-Math.sin(-sp.yaw), 0, Math.cos(-sp.yaw));
+    const ca = Math.cos(sp.angle), sa = Math.sin(sp.angle);
+    const tVec = new THREE.Vector3(-sa, 0, ca);
     for (let bi = 0; bi < 2; bi++) {
       const offZ = bi === 0 ? -0.075 : 0.075;
-      txDummy.position.copy(sp.pos).addScaledVector(tVec, offZ);
+      const bIdx = idx * 2 + bi;
+      const pBushBase = sp.pos.clone().addScaledVector(tVec, offZ);
+      txDummy.position.copy(pBushBase);
       txDummy.position.y += 0.095;
       txDummy.rotation.set(0, sp.yaw, 0);
+      txDummy.scale.set(1, 1, 1);
       txDummy.updateMatrix();
-      bushInst.setMatrixAt(idx * 2 + bi, txDummy.matrix);
+      bushInst.setMatrixAt(bIdx, txDummy.matrix);
+
+      // M-17: Route insulated HV GTO lead from bushing tip -> arched elbow -> conduit ring gland
+      const pTip = pBushBase.clone();
+      pTip.y += 0.132;
+      const pConduit = new THREE.Vector3(sp.conduitR * ca, sp.conduitY, sp.conduitR * sa)
+        .addScaledVector(tVec, sp.sOff + offZ * 0.65);
+      const pElbow = new THREE.Vector3().lerpVectors(pTip, pConduit, 0.45);
+      pElbow.y = Math.max(pTip.y, pConduit.y) + 0.09;
+
+      setSegMatrix(gtoInst, idx * 4 + bi * 2, pTip, pElbow);
+      setSegMatrix(gtoInst, idx * 4 + bi * 2 + 1, pElbow, pConduit);
+
+      txDummy.position.copy(pConduit);
+      txDummy.quaternion.setFromUnitVectors(upY, new THREE.Vector3(pElbow.x - pConduit.x, pElbow.y - pConduit.y, pElbow.z - pConduit.z).normalize());
+      txDummy.scale.set(1, 1, 1);
+      txDummy.updateMatrix();
+      glandInst.setMatrixAt(bIdx, txDummy.matrix);
     }
   });
-  gMaint.add(txInst, bushInst);
+  gMaint.add(txInst, bushInst, gtoInst, glandInst);
   document.getElementById('stat-tx').textContent = txSpecs.length.toLocaleString();
 
   return { gPinion, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length };
