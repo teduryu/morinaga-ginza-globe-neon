@@ -109,12 +109,12 @@ async function init() {
   };
   const { spireWhite, spireYellow } = buildGlobeAndSpire(ctx1953);
   const {
-    gBandNeon, gBandHW, bandInsList, bandBootList,
+    gBandNeon, gBandHW, bandInsList, bandBoltList, bandBootList,
     letterWhite, letterYellow,
   } = buildRotatingLetteringBand(ctx1953, glyphPaths);
 
   buildHardwareInstances(gHW, instInsulators, instBolts, instBoots, mats);
-  buildHardwareInstances(gBandHW, bandInsList, [], bandBootList, mats);
+  buildHardwareInstances(gBandHW, bandInsList, bandBoltList, bandBootList, mats);
 
   // Build 1960s-1983 Remodeled Globe & Equatorial White-Neon Band
   const ctx1960s = {
@@ -166,7 +166,7 @@ async function init() {
     // Update live hardware telemetry
     if (is53) {
       setStat('stat-ins', (sharedInsulators.length + instInsulators.length + bandInsList.length).toLocaleString());
-      setStat('stat-blt', (sharedBolts.length + instBolts.length + trussRivetCount + sphereRivetCount1953).toLocaleString());
+      setStat('stat-blt', (sharedBolts.length + instBolts.length + bandBoltList.length + trussRivetCount + sphereRivetCount1953).toLocaleString());
       setStat('stat-boot', (sharedBoots.length + instBoots.length + bandBootList.length).toLocaleString());
       setStat('stat-neon-m', Math.round(totalNeonMeters1953).toLocaleString() + ' m');
     } else {

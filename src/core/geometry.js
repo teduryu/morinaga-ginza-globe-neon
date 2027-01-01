@@ -190,6 +190,74 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
     }
   }
 
+
+/**
+ * M-16: Walks a neon polyline at ~segLen (default 1.5 m) intervals and records
+ * physical glass-tube segmentation joints & black blockout paint ("黒塗り遮光")
+ * crossover sleeves for instanced rendering.
+ */
+export function collectTubeSegmentation(pts, radius, closed = false, segLen = 1.5, outList = []) {
+  if (!pts || pts.length < 2) return outList;
+  const n = closed ? pts.length : pts.length - 1;
+  let acc = segLen * 0.5;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const d = b.distanceTo(a);
+    if (d < 1e-5) continue;
+    let cursor = 0;
+    while (acc + (d - cursor) >= segLen) {
+      const step = segLen - acc;
+      cursor += step;
+      const t = cursor / d;
+      const pos = new THREE.Vector3().lerpVectors(a, b, t);
+      const dir = new THREE.Vector3().subVectors(b, a).normalize();
+      outList.push({ pos, dir, radius });
+      acc = 0;
+    }
+    acc += (d - cursor);
+  }
+  return outList;
+}
+
+/**
+ * M-16: Builds instanced opaque black blockout sleeves ("黒塗り遮光ペイント")
+ * and thin electrode transition collars at physical ~1.5 m glass tube breaks.
+ */
+export function buildTubeBlockoutInstances(parent, segList, mats) {
+  if (!segList || !segList.length) return;
+  const upY = new THREE.Vector3(0, 1, 0);
+  const dummy = new THREE.Object3D();
+
+  // Opaque black blockout sleeve slightly wider than the neon glass tube
+  const geoSleeve = new THREE.CylinderGeometry(1.22, 1.22, 0.088, 7);
+  // Subtle metallic/dark collar rings at both ends of the blacked-out return joint
+  const geoCollar = new THREE.TorusGeometry(1.26, 0.16, 5, 8);
+  geoCollar.rotateX(Math.PI / 2);
+
+  const imSleeve = new THREE.InstancedMesh(geoSleeve, mats.electrodeDark, segList.length);
+  const imCollar = new THREE.InstancedMesh(geoCollar, mats.steelDark, segList.length * 2);
+
+  segList.forEach((it, idx) => {
+    const q = new THREE.Quaternion().setFromUnitVectors(upY, it.dir);
+    dummy.position.copy(it.pos);
+    dummy.quaternion.copy(q);
+    dummy.scale.set(it.radius, 1, it.radius);
+    dummy.updateMatrix();
+    imSleeve.setMatrixAt(idx, dummy.matrix);
+
+    for (let s = 0; s < 2; s++) {
+      const off = (s === 0 ? -0.044 : 0.044);
+      dummy.position.copy(it.pos).addScaledVector(it.dir, off);
+      dummy.quaternion.copy(q);
+      dummy.scale.set(it.radius, it.radius, it.radius);
+      dummy.updateMatrix();
+      imCollar.setMatrixAt(idx * 2 + s, dummy.matrix);
+    }
+  });
+  parent.add(imSleeve, imCollar);
+}
+
 export {
   spherePt,
   addCylinderBetween,

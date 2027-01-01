@@ -1,7 +1,7 @@
 import {
   SPHERE_R, SPHERE_CY, BAND_R_1960S, BAND_H_1960S, LETTER_H_1960S, NEON_PALETTE,
 } from '../constants.js';
-import { addCylinderBetween, addTubePath } from '../core/geometry.js';
+import { addCylinderBetween, addTubePath, collectTubeSegmentation, buildTubeBlockoutInstances } from '../core/geometry.js';
 
 /**
  * Generates a crisp 1024x1024 procedural texture of the authentic 6th-generation
@@ -680,6 +680,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const bandInsList1960s = [];
   const bandBoltList1960s = [];
   const bandBootList1960s = [];
+  const bandSegList1960s = [];
   const nWhiteRows = 11;
   const rWhiteNeon = R + 0.048;
   for (let row = 0; row < nWhiteRows; row++) {
@@ -692,6 +693,8 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       pts.push(new THREE.Vector3(rWhiteNeon * Math.cos(a), yRow, rWhiteNeon * Math.sin(a)));
     }
     addNeonTube(gBandWhiteRows1960s, pts, 0.020, bandGroundWhite, true, 1.0, 2.35);
+    // M-16: 1.5 m glass tube breaks + black blockout sleeves on equatorial white rows
+    collectTubeSegmentation(pts, 0.020, true, 1.65, bandSegList1960s);
 
     // M-14: Insulators on all 11 white neon rows (staggered pitch on odd rows)
     const nIns = 36;
@@ -729,6 +732,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       pts.push(new THREE.Vector3(rTrim * Math.cos(a), yTrim, rTrim * Math.sin(a)));
     }
     addNeonTube(gBandNeon1960s, pts, 0.024, bandRimRed1960s, true, 1.0, 2.35);
+    collectTubeSegmentation(pts, 0.024, true, 1.65, bandSegList1960s);
 
     // M-14: Standoff insulators & electrode boots on upper/lower rose-pink rim rings
     for (let i = 0; i < 36; i++) {
@@ -752,7 +756,9 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   }
 
   // 4. Red 3D raised channel letters floating in front of the white neon ground
-  function addRaisedRedLetter(glyph, thCenter, charW, charH, yOffset = 0) {
+  function addRaisedRedLetter(glyph, thCenter, charW, charH, yOffset = 0, charIdx = 0) {
+    const uJitter = (charIdx * 0.41) % 1.0;
+    const vJitter = (charIdx * 0.59) % 1.0;
     const rBack = R + 0.075;
     const rFront = R + 0.195;
     const rRim = R + 0.218;
@@ -783,12 +789,14 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       const faces = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
 
       const all2D = contour.concat(...holeVecs);
-      const posF = [], posB = [], idxF = [], idxB = [];
+      const posF = [], posB = [], uvFB = [], idxF = [], idxB = [];
       for (const v of all2D) {
         const pf = planePt(v.x, v.y, rFront);
         const pb = planePt(v.x, v.y, rBack);
         posF.push(pf.x, pf.y, pf.z);
         posB.push(pb.x, pb.y, pb.z);
+        // M-18: Per-character UV offset prevents identical weathering repetition
+        uvFB.push((v.x + 0.5) * 0.85 + uJitter, (v.y + 0.5) * 0.85 + vJitter);
       }
       for (const [a, b, c] of faces) {
         idxF.push(a, c, b);
@@ -796,19 +804,24 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       }
       const geoF = new THREE.BufferGeometry();
       geoF.setAttribute('position', new THREE.Float32BufferAttribute(posF, 3));
+      geoF.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoF.setIndex(idxF);
       geoF.computeVertexNormals();
       gBand1960s.add(new THREE.Mesh(geoF, mats.letterFaceRed1960s));
 
       const geoB = new THREE.BufferGeometry();
       geoB.setAttribute('position', new THREE.Float32BufferAttribute(posB, 3));
+      geoB.setAttribute('uv', new THREE.Float32BufferAttribute(uvFB, 2));
       geoB.setIndex(idxB);
       geoB.computeVertexNormals();
       gBand1960s.add(new THREE.Mesh(geoB, mats.letterBoxRed1960s));
 
       const allRings = [outer, ...holes];
-      for (const ring of allRings) {
-        const sPos = [], sIdx = [], rimPts = [];
+      for (let ri = 0; ri < allRings.length; ri++) {
+        const ring = allRings[ri];
+        const sPos = [], sUv = [], sIdx = [], rimPts = [];
+        let perimAcc = 0;
+        let boltAcc = 0.20;
         for (let i = 0; i < ring.length; i++) {
           const [x0, y0] = ring[i];
           const [x1, y1] = ring[(i + 1) % ring.length];
@@ -816,13 +829,30 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
           const p1f = planePt(x1, y1, rRim);
           const p0b = planePt(x0, y0, rBack);
           const p1b = planePt(x1, y1, rBack);
+          const segD = p0f.distanceTo(p1f);
           rimPts.push(p0f);
           const base = sPos.length / 3;
           sPos.push(p0f.x, p0f.y, p0f.z, p1f.x, p1f.y, p1f.z, p1b.x, p1b.y, p1b.z, p0b.x, p0b.y, p0b.z);
+          sUv.push(
+            perimAcc * 0.6 + uJitter, vJitter + 0.25,
+            (perimAcc + segD) * 0.6 + uJitter, vJitter + 0.25,
+            (perimAcc + segD) * 0.6 + uJitter, vJitter,
+            perimAcc * 0.6 + uJitter, vJitter
+          );
           sIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          // M-18: Sheet-metal trim-cap flange screws along outer letter return lip
+          if (ri === 0) {
+            boltAcc += segD;
+            if (boltAcc >= 0.45) {
+              boltAcc = 0;
+              bandBoltList1960s.push({ pos: p0f.clone(), normal: nOut.clone(), scale: 0.70 });
+            }
+          }
+          perimAcc += segD;
         }
         const geoS = new THREE.BufferGeometry();
         geoS.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+        geoS.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
         geoS.setIndex(sIdx);
         geoS.computeVertexNormals();
         gBand1960s.add(new THREE.Mesh(geoS, mats.letterBoxRed1960s));
@@ -863,6 +893,8 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       const nPts = evenPts.map(([x, y]) => planePt(-x, y, rNeon));
       const insOffset = rNeon - rFront;
       addNeonTube(gBandNeon1960s, nPts, 0.022, letterRed1960s, true, 1.0, 2.0);
+      // M-16: 1.5 m physical glass-tube segmentation & black blockout sleeves
+      collectTubeSegmentation(nPts, 0.022, true, 1.5, bandSegList1960s);
       let acc = 0;
       for (let i = 0; i < nPts.length; i++) {
         const pA = nPts[i], pB = nPts[(i + 1) % nPts.length];
@@ -905,6 +937,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
       circPts.push(new THREE.Vector3(rNeon * Math.cos(th), y, rNeon * Math.sin(th)));
     }
     addNeonTube(gBandNeon1960s, circPts, 0.020, angelRed1960s, true, 1.0, 2.0);
+    collectTubeSegmentation(circPts, 0.020, true, 1.5, bandSegList1960s);
 
     // M-14: Insulators & electrode boots mounting the Angel Mark circular red neon ring
     for (let i = 0; i < 16; i++) {
@@ -947,6 +980,7 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
   const gapRad = (circ * 0.06) / layout1960s.length / (R + 0.19);
 
   let curTh = Math.PI * 1.02;
+  let charIdx = 0;
   for (const [ch, advWt, gwWt, hSc, yOff] of layout1960s) {
     const charW = gwWt * slotScale * 0.92;
     const charH = LETTER_H_1960S * hSc;
@@ -955,10 +989,12 @@ export function buildRotatingLetteringBand1960s(ctx, GLYPH_PATHS) {
     if (ch === 'ANGEL') {
       addAngelEmblem(thC, charW * 1.02);
     } else if (GLYPH_PATHS[ch]) {
-      addRaisedRedLetter(GLYPH_PATHS[ch], thC, charW, charH, yOff);
+      addRaisedRedLetter(GLYPH_PATHS[ch], thC, charW, charH, yOff, charIdx++);
     }
     curTh -= dTh;
   }
+
+  buildTubeBlockoutInstances(gBandHW1960s, bandSegList1960s, mats);
 
   return {
     gBandNeon1960s,
