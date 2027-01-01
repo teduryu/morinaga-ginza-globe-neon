@@ -99,7 +99,7 @@ async function init() {
     instBolts: sharedBolts,
     instBoots: sharedBoots,
   };
-  const { gPinion, gWeatherCovers, trussRivetCount, sphereRivetCount1953 } = buildLowerTrussAndMaintenance(sharedCtx);
+  const { gPinion, gWeatherCovers, trussRivetCount, sphereRivetCount1953, transformerCount } = buildLowerTrussAndMaintenance(sharedCtx);
   const buildingCtrl = buildFujikoshiBuilding(sharedCtx);
   buildHardwareInstances(gHWShared, sharedInsulators, sharedBolts, sharedBoots, mats);
 
@@ -168,7 +168,8 @@ async function init() {
         : '球体直径 40尺(12.12m) / 24条山形縦縞＋赤道白ネオン帯・赤文字＋6代目エンゼルマーク / 日東広告工業改修'
     );
 
-    // Update live hardware telemetry
+    // Update live hardware telemetry (T4-12: dynamic transformer count per era)
+    setStat('stat-tx', transformerCount.toLocaleString());
     if (is53) {
       setStat('stat-ins', (sharedInsulators.length + instInsulators.length + bandInsList.length).toLocaleString());
       setStat('stat-blt', (sharedBolts.length + instBolts.length + bandBoltList.length + trussRivetCount + sphereRivetCount1953).toLocaleString());
@@ -261,8 +262,6 @@ async function init() {
       lights.sunLight.intensity = 0.32;
       lights.sunLight.color.setHex(0xa8c4ff);
       lights.neonCoreLight.intensity = 0.95;
-      lights.neonCoolBounce.intensity = 0.55;
-      lights.neonWarmBounce.intensity = 0.45;
       renderer.toneMappingExposure = 1.02;
     } else if (mode === 'rain') {
       scene.background.setHex(0x040710);
@@ -271,8 +270,6 @@ async function init() {
       lights.sunLight.intensity = 0.24;
       lights.sunLight.color.setHex(0x88a8e6);
       lights.neonCoreLight.intensity = 1.12;
-      lights.neonCoolBounce.intensity = 0.70;
-      lights.neonWarmBounce.intensity = 0.60;
       renderer.toneMappingExposure = 1.06;
     } else if (mode === 'dusk') {
       scene.background.setHex(0x1f1936);
@@ -281,8 +278,6 @@ async function init() {
       lights.sunLight.intensity = 1.25;
       lights.sunLight.color.setHex(0xffb478);
       lights.neonCoreLight.intensity = 1.8;
-      lights.neonCoolBounce.intensity = 0.9;
-      lights.neonWarmBounce.intensity = 0.85;
       renderer.toneMappingExposure = 1.15;
     } else {
       scene.background.setHex(0xd8e4f0);
@@ -291,8 +286,6 @@ async function init() {
       lights.sunLight.intensity = 1.95;
       lights.sunLight.color.setHex(0xffffff);
       lights.neonCoreLight.intensity = 0.25;
-      lights.neonCoolBounce.intensity = 0.1;
-      lights.neonWarmBounce.intensity = 0.1;
       renderer.toneMappingExposure = 1.05;
     }
     buildingCtrl.updateEnv(mode);
@@ -384,7 +377,12 @@ async function init() {
     }],
     ['lyr-wire', () => {
       const w = document.getElementById('lyr-wire').checked;
-      Object.values(mats).forEach((m) => { if ('wireframe' in m) m.wireframe = w; });
+      Object.values(mats).forEach((m) => { if (m && 'wireframe' in m) m.wireframe = w; });
+      gRoot.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+        list.forEach((mat) => { if (mat && 'wireframe' in mat) mat.wireframe = w; });
+      });
     }],
     ['lyr-weather', () => {
       applyWeathering(document.getElementById('lyr-weather').checked);
@@ -393,12 +391,23 @@ async function init() {
   layerMap.forEach(([id, fn]) => document.getElementById(id).addEventListener('change', fn));
 
   const panel = document.getElementById('control-panel');
-  if (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) {
-    panel.classList.add('hidden');
+  const btnTogglePanel = document.getElementById('btn-toggle-panel');
+  const mobileMq = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+  function setPanelOpen(open) {
+    panel.classList.toggle('hidden', !open);
+    if (btnTogglePanel) btnTogglePanel.setAttribute('aria-expanded', String(open));
   }
-  document.getElementById('btn-toggle-panel').addEventListener('click', () => {
-    panel.classList.toggle('hidden');
-  });
+  setPanelOpen(!(mobileMq && mobileMq.matches));
+  if (btnTogglePanel) {
+    btnTogglePanel.addEventListener('click', () => {
+      setPanelOpen(panel.classList.contains('hidden'));
+    });
+  }
+  if (mobileMq) {
+    const onMqChange = (e) => setPanelOpen(!e.matches);
+    if (mobileMq.addEventListener) mobileMq.addEventListener('change', onMqChange);
+    else if (mobileMq.addListener) mobileMq.addListener(onMqChange);
+  }
 
   window.addEventListener('resize', () => pipeline.resize());
 
@@ -411,7 +420,7 @@ async function init() {
   }
   if (urlParams.get('t') !== null) {
     const tv = parseFloat(urlParams.get('t'));
-    if (!Number.isNaN(tv)) timeOverride = tv;
+    if (Number.isFinite(tv)) timeOverride = tv;
   }
   if (urlParams.get('rot') === '0') {
     rotateOn = false;
@@ -422,13 +431,16 @@ async function init() {
   if (paletteParam === 'photo' || paletteParam === 'seven') {
     applyPaletteMode(paletteParam);
   }
+  function setBandAngle(ang) {
+    if (!Number.isFinite(ang)) return;
+    gBandRotor.rotation.y = ang;
+    gBand.rotation.y = ang;
+    gBand1960s.rotation.y = ang;
+    if (gPinion) gPinion.rotation.y = -ang * (48 / 12);
+  }
   if (urlParams.get('bandAngle') !== null) {
     const ang = parseFloat(urlParams.get('bandAngle'));
-    if (Number.isFinite(ang)) {
-      gBandRotor.rotation.y = ang;
-      gBand.rotation.y = ang;
-      gBand1960s.rotation.y = ang;
-    }
+    setBandAngle(ang);
   }
   const presetParam = urlParams.get('preset');
   if (presetParam && camCtrl.snapToPreset(presetParam)) {
@@ -446,7 +458,7 @@ async function init() {
     setTimeOverride: (sec) => {
       timeOverride = sec;
       if (sec !== null) {
-        const radius = camCtrl.update();
+        const radius = camCtrl.update(0.016);
         flasherCtrl.update(0.016, sec, pipeline.getEnvMode(), true, radius);
         applyDistanceLOD(radius);
         buildingCtrl.updateRain(0.016, sec);
@@ -454,11 +466,7 @@ async function init() {
       }
     },
     setPaused: (v) => { loopPaused = Boolean(v); },
-    setBandAngle: (a) => {
-      gBandRotor.rotation.y = a;
-      gBand.rotation.y = a;
-      gBand1960s.rotation.y = a;
-    },
+    setBandAngle,
     setRotate: (v) => { rotateOn = v; },
     snapToPreset: (name) => {
       if (camCtrl.snapToPreset(name)) {
@@ -509,7 +517,7 @@ async function init() {
       if (gPinion) gPinion.rotation.y += dAng * (48 / 12);
     }
 
-    const radius = camCtrl.update();
+    const radius = camCtrl.update(dt);
     flasherCtrl.update(dt, t, pipeline.getEnvMode(), timeOverride !== null, radius);
     applyDistanceLOD(radius);
     buildingCtrl.updateRain(dt, t);

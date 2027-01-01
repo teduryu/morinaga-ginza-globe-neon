@@ -32,6 +32,9 @@ export function createFlasherController(ctx) {
   } = ctx;
 
   let flashMode = 'cam';
+  let lastEra = null;
+  let lastFlashMode = null;
+  let lastInstantSnap = false;
 
   const warmGoldEmissive = new THREE.Color(0xd99b26);
   const emeraldTealEmissive = new THREE.Color(0x168a68);
@@ -47,6 +50,12 @@ export function createFlasherController(ctx) {
   function update(dt, t, envMode, instantSnap = false, cameraRadius = 56) {
     const era = getEra();
     const paletteMode = getPaletteMode();
+    // T4-05: Reset per-pair kinetic state on era, flashMode, or timeOverride transition
+    const forceSnap = instantSnap || (era !== lastEra) || (flashMode !== lastFlashMode) || (instantSnap !== lastInstantSnap);
+    lastEra = era;
+    lastFlashMode = flashMode;
+    lastInstantSnap = instantSnap;
+    const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : (1 / 60);
     const dayScale = envMode === 'day' ? 0.35 : (envMode === 'dusk' ? 0.85 : 1.0);
     const glowBase = envMode === 'day' ? 0.04 : (envMode === 'dusk' ? 0.16 : 0.26);
 
@@ -66,34 +75,39 @@ export function createFlasherController(ctx) {
         pair.baseHex === NEON_PALETTE.rosePink
       );
 
-      // M-24: Distinct electrical rise/decay kinetics (pure Neon fast strike/cut vs. Hg-Ar phosphor afterglow)
-      // plus copper-finger mechanical relay contact chatter on OFF -> ON transitions
-      if (pair._level === undefined || instantSnap) {
+      // M-24 / T4-05 / T4-06: Distinct electrical rise/decay kinetics (pure Neon fast strike/cut vs. Hg-Ar phosphor afterglow)
+      // with frame-rate-independent exponential damping and copper-finger relay contact chatter on OFF -> ON transitions
+      if (pair._level === undefined || forceSnap) {
         pair._level = tgt;
         pair._prevTgt = tgt;
         pair._chatterT = 0.0;
       } else {
         if (flashMode === 'cam' && (pair._prevTgt || 0) < 0.30 && tgt > 0.70) {
-          pair._chatterT = 0.048; // ~48 ms copper-finger contact bounce window
+          pair._chatterT = 0.065; // ~65 ms copper-finger contact bounce window
         }
         pair._prevTgt = tgt;
         const rising = tgt > pair._level;
         const rate = isRedTube
           ? (rising ? 48.0 : 34.0)  // Pure neon gas: crisp ~20ms strike / ~30ms cut-off
           : (rising ? 24.0 : 11.0); // Hg-Ar phosphor: softer ~40ms strike / ~90ms warm afterglow
-        const alpha = Math.min(1.0, dt * (flashMode === 'cam' ? rate : 22.0));
+        const k = flashMode === 'cam' ? rate : 22.0;
+        const alpha = 1.0 - Math.exp(-k * safeDt);
         pair._level += (tgt - pair._level) * alpha;
         if (pair._chatterT > 0.0) {
-          pair._chatterT = Math.max(0.0, pair._chatterT - dt);
+          pair._chatterT = Math.max(0.0, pair._chatterT - safeDt);
         }
       }
 
-      // M-24: East Japan 50 Hz AC (100 Hz full-wave discharge ripple) with per-circuit phase offset
+      // M-24 / T4-04: Sub-Nyquist visual shimmer (17 Hz + 23 Hz, both < 30 Hz Nyquist at 60 fps)
+      // representing East Japan 50 Hz AC discharge ripple without 60 fps beat aliasing
       const seed = pair.phaseSeed || 0;
-      const rippleAmp = isRedTube ? 0.032 : 0.011;
-      const acRipple = 1.0 + rippleAmp * Math.sin(t * Math.PI * 200.0 + seed * 3.17);
-      const chatterDip = (pair._chatterT > 0.0 && !instantSnap)
-        ? (1.0 - 0.32 * Math.max(0.0, Math.sin(pair._chatterT * 260.0 + seed)))
+      const rippleAmp = isRedTube ? 0.028 : 0.010;
+      const shimmerWave = 0.65 * Math.sin(t * Math.PI * 34.0 + seed * 3.17) + 0.35 * Math.sin(t * Math.PI * 46.0 + seed * 5.13);
+      const acRipple = 1.0 + rippleAmp * shimmerWave;
+      // Sub-Nyquist (~20.7 Hz) decaying mechanical contact chatter dip
+      const chatterEnv = pair._chatterT / 0.065;
+      const chatterDip = (pair._chatterT > 0.0 && !forceSnap)
+        ? (1.0 - 0.30 * chatterEnv * Math.max(0.0, Math.sin(pair._chatterT * 130.0 + seed)))
         : 1.0;
 
       const f = pair._level * (pair.microVar || 1.0) * acRipple * chatterDip;
@@ -205,10 +219,11 @@ export function createFlasherController(ctx) {
 
       if (letterFaceMat) {
         const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82)) * Math.max(0.25, letterAvg);
-        if (letterFaceMat._glowLevel === undefined || instantSnap) {
+        if (letterFaceMat._glowLevel === undefined || forceSnap) {
           letterFaceMat._glowLevel = targetFaceGlow;
         } else {
-          letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * 0.25;
+          const faceAlpha = 1.0 - Math.exp(-17.3 * safeDt);
+          letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * faceAlpha;
         }
         letterFaceMat.emissiveIntensity = letterFaceMat._glowLevel;
       }
@@ -217,10 +232,14 @@ export function createFlasherController(ctx) {
 
       const merAvg = meridianNeonGroups.length ? (merSum / meridianNeonGroups.length) : 0.5;
       const latAvg = latitudeNeonGroups.length ? (latSum / latitudeNeonGroups.length) : 0.5;
-      neonCoolBounce.color.copy(cCyan53Bounce);
-      neonWarmBounce.color.copy(cWarm53Bounce);
-      neonCoolBounce.intensity = (0.45 + 0.65 * merAvg) * bounceScale * activeFactor;
-      neonWarmBounce.intensity = (0.38 + 0.55 * latAvg) * bounceScale * activeFactor;
+      if (neonCoolBounce) {
+        neonCoolBounce.color.copy(cCyan53Bounce);
+        neonCoolBounce.intensity = (0.45 + 0.65 * merAvg) * bounceScale * activeFactor;
+      }
+      if (neonWarmBounce) {
+        neonWarmBounce.color.copy(cWarm53Bounce);
+        neonWarmBounce.intensity = (0.38 + 0.55 * latAvg) * bounceScale * activeFactor;
+      }
       if (neonRoofSpill) {
         neonRoofSpill.color.copy(cWarm53Bounce).lerp(cCyan53Bounce, 0.35);
         neonRoofSpill.intensity = (0.55 + 0.45 * (0.5 * merAvg + 0.5 * latAvg)) * bounceScale * activeFactor;
@@ -305,7 +324,7 @@ export function createFlasherController(ctx) {
       setPair(angelRed1960s, letterTarget, 1.08);
 
       // Top crown: alternating crimson-red & cool-white beacon tips twinkling (~0.45s relay beat)
-      const crownBeat = Math.floor(t * 2.2) % 2;
+      const crownBeat = ((Math.floor(t * 2.2) % 2) + 2) % 2;
       setPair(crownRed, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 0 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.sin(t * 3.0))));
       setPair(crownWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? (crownBeat === 1 ? 1.0 : 0.20) : (0.85 + 0.15 * Math.cos(t * 3.0))));
 
@@ -336,12 +355,16 @@ export function createFlasherController(ctx) {
 
       const altStripeCol = isDualColor ? cEmeraldBounce : cGoldBounce;
       const stripeMix = darkTarget / Math.max(brightTarget + darkTarget, 0.001);
-      neonCoolBounce.color.copy(cMintBounce).lerp(altStripeCol, stripeMix);
-      neonCoolBounce.intensity = (0.42 + 0.72 * Math.max(brightTarget, darkTarget) + 0.25 * brightTarget * darkTarget) * bounceScale * activeFactor;
+      if (neonCoolBounce) {
+        neonCoolBounce.color.copy(cMintBounce).lerp(altStripeCol, stripeMix);
+        neonCoolBounce.intensity = (0.42 + 0.72 * Math.max(brightTarget, darkTarget) + 0.25 * brightTarget * darkTarget) * bounceScale * activeFactor;
+      }
 
       // Equatorial / lower hemisphere bounce shifts to deep crimson during Phase 2 band blackout
-      neonWarmBounce.color.copy(cCrimsonBounce).lerp(bandGroundTarget > 0.5 ? (darkTarget > 0.5 ? cGoldWhiteBounce : cRoseWhiteBounce) : cCrimsonBounce, bandGroundTarget);
-      neonWarmBounce.intensity = (0.38 + 0.55 * bandGroundTarget + 0.35 * darkTarget) * bounceScale * activeFactor;
+      if (neonWarmBounce) {
+        neonWarmBounce.color.copy(cCrimsonBounce).lerp(bandGroundTarget > 0.5 ? (darkTarget > 0.5 ? cGoldWhiteBounce : cRoseWhiteBounce) : cCrimsonBounce, bandGroundTarget);
+        neonWarmBounce.intensity = (0.38 + 0.55 * bandGroundTarget + 0.35 * darkTarget) * bounceScale * activeFactor;
+      }
 
       if (neonRoofSpill) {
         const roofTargetCol = bandGroundTarget < 0.2

@@ -850,7 +850,6 @@ export function buildLowerTrussAndMaintenance(ctx) {
     }
   });
   gMaint.add(txInst, bushInst, gtoInst, glandInst);
-  document.getElementById('stat-tx').textContent = txSpecs.length.toLocaleString();
 
-  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length };
+  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length, transformerCount: txSpecs.length };
 }
