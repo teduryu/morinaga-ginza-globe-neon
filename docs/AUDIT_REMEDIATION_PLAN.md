@@ -1,7 +1,7 @@
 # Audit Remediation Plan (`teduryu/morinaga-ginza-globe-neon`)
 
 Base commit audited: `5c2f422` (`main`, 28/28 Fidelity Plan items VERIFIED).
-Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LOW 27).
+Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LOW 27) — **ALL 86 / 86 VERIFIED (PR #25–#32)**.
 
 ## Guardrails
 1. **Single Source of Truth**: Every audit ID below must transition `OPEN` → `VERIFIED` with PR number and verification evidence before closing.
@@ -19,8 +19,8 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `VERIFIED (PR #29)` |
 | **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `VERIFIED (PR #30)` |
 | **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `VERIFIED (PR #31)` |
-| **#32** | Docs, ADRs, UI labels & final ledger audit | 0 | 2 | 1 | 4 | **7** | `OPEN` |
-| **Total** | | **4** | **27** | **28** | **27** | **86** | |
+| **#32** | Docs, ADRs, UI labels & final ledger audit | 0 | 2 | 1 | 4 | **7** | `VERIFIED (PR #32)` |
+| **Total** | | **4** | **27** | **28** | **27** | **86** | **86 / 86 VERIFIED** |
 
 ## Full Remediation Ledger (86 Items)
 
@@ -142,10 +142,10 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T6-10` | HIGH | `docs/FIDELITY_PLAN.md` | Fix `M-04..M-06` PR reference (`PR #11` → `PR #12`) | `OPEN` |
-| `T6-11` | HIGH | `docs/ADR/ADR-001..003.md` | Update stale pre-renumber PR numbers in all 3 ADRs | `OPEN` |
-| `T6-09` | MEDIUM | `README.md`, `src/constants.js` | Document 1960s 9-story rebuilt Fujikoshi Building alongside 1953 8-story | `OPEN` |
-| `T6-13` | LOW | `index.html` | Fix `赤縁` → `ローズピンク縁` in 1960s specs | `OPEN` |
-| `T6-14` | LOW | `README.md` | Document `雨夜` mode and `?bandAngle=` / `?palette=` URL parameters | `OPEN` |
-| `T6-15` | LOW | `index.html` | Add 1953 30-step flasher details to `#specs-1953` | `OPEN` |
-| `T6-16` | LOW | `README.md` | Add 1953 30-step flasher details to README | `OPEN` |
+| `T6-10` | HIGH | `docs/FIDELITY_PLAN.md` | Fix `M-04..M-06` PR reference (`PR #11` → `PR #12`) | `VERIFIED (PR #32)` |
+| `T6-11` | HIGH | `docs/ADR/ADR-001..003.md` | Update stale pre-renumber PR numbers in all 3 ADRs | `VERIFIED (PR #32)` |
+| `T6-09` | MEDIUM | `README.md`, `src/constants.js` | Document 1960s 9-story rebuilt Fujikoshi Building alongside 1953 8-story | `VERIFIED (PR #32)` |
+| `T6-13` | LOW | `index.html` | Fix `赤縁` → `ローズピンク縁` in 1960s specs | `VERIFIED (PR #32)` |
+| `T6-14` | LOW | `README.md` | Document `雨夜` mode and `?bandAngle=` / `?palette=` URL parameters | `VERIFIED (PR #32)` |
+| `T6-15` | LOW | `index.html` | Add 1953 30-step flasher details to `#specs-1953` | `VERIFIED (PR #32)` |
+| `T6-16` | LOW | `README.md` | Add 1953 30-step flasher details to README | `VERIFIED (PR #32)` |
