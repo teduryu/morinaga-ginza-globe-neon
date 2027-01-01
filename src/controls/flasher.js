@@ -1,4 +1,4 @@
-import { NEON_PALETTE } from '../constants.js';
+import { NEON_PALETTE, N_MERIDIANS, LAT_DEGS } from '../constants.js';
 
 /**
  * Authentic Showa-era mechanical cam-drum & relay neon flasher controller
@@ -16,8 +16,8 @@ export function createFlasherController(ctx) {
   const {
     // 1953 Original
     meridianNeonGroups, latitudeNeonGroups, starNeonGroups,
-    letterWhite, letterYellow, letterCharGroups = [], spireWhite, spireYellow,
-    letterFaceMat,
+    letterWhite, letterYellow, letterCharGroups = [], spireWhite,
+    globeLamp,
     // 1960s-1983 Remodeled
     stripeBrightGroups = [], stripeDarkGroups = [],
     gBandWhiteRows1960s = null,
@@ -112,7 +112,7 @@ export function createFlasherController(ctx) {
 
       const f = pair._level * (pair.microVar || 1.0) * acRipple * chatterDip;
       pair.core.emissiveIntensity = (isRedTube ? 2.05 : 2.35) * emissiveBoost * f * dayScale;
-      pair.glow.opacity = glowBase * (isRedTube ? 1.55 : 1.0) * f;
+      pair.glow.opacity = glowBase * (isRedTube ? 1.55 : 1.0) * f * (pair.glowGain || 1.0);
       if (pair.uNeonLit) {
         pair.uNeonLit.value = Math.min(1.0, Math.max(0.0, f * dayScale));
       }
@@ -125,6 +125,14 @@ export function createFlasherController(ctx) {
       }
     }
 
+    // 1953年の文字は夜に画の面全体が光る。面の明るさは同じ文字の管の明るさに合わせる
+    function setLetterFace(cg) {
+      if (!cg.faceMat) return;
+      cg.faceMat.emissive.setHex(cg.pair.baseHex);
+      cg.faceMat.emissiveIntensity = (cg.pair._level || 0) * (cg.pair.microVar || 1.0)
+        * (envMode === 'day' ? 0.16 : (envMode === 'dusk' ? 1.2 : 1.45));
+    }
+
     const activeFactor = flashMode === 'off' ? 0.0 : 1.0;
     const bounceScale = envMode === 'day' ? 0.08 : (envMode === 'dusk' ? 0.65 : 1.0);
 
@@ -135,8 +143,9 @@ export function createFlasherController(ctx) {
       //   Mode 2 (steps 20..29): 文字書 — Sequential letter-by-letter write-on + full finale
       const mode53 = Math.floor(camStep30 / 10); // 0, 1, or 2
       const subStep = camStep30 % 10;            // 0..9
-      const nLatTiers = 11;                      // LAT_DEGS length (0 = -75° South .. 10 = +75° North)
-      const nMer = 24;
+      const nLatTiers = LAT_DEGS.length;         // 0 = South end .. last = North end
+      const nMer = N_MERIDIANS;
+      const nQuarter = nMer / 4;
 
       let merSum = 0;
       meridianNeonGroups.forEach((item) => {
@@ -148,9 +157,9 @@ export function createFlasherController(ctx) {
             f = (ch === (subStep % 4)) ? 0.85 : 0.22;
           } else if (mode53 === 1) {
             // 横開き: symmetric horizontal opening from 0°/180° outward to ±90°
-            const halfM = item.mIdx % (nMer / 2); // 0..11
-            const distFromCenter = Math.min(halfM, (nMer / 2) - halfM); // 0..6
-            const openSpan = Math.min(6, Math.floor((subStep + 1) * 0.72));
+            const halfM = item.mIdx % (nMer / 2);
+            const distFromCenter = Math.min(halfM, (nMer / 2) - halfM); // 0..nQuarter
+            const openSpan = Math.min(nQuarter, Math.floor((subStep + 1) * 0.12 * nQuarter));
             f = (distFromCenter <= openSpan) ? 1.0 : 0.08;
           } else {
             // 文字書: gentle globe backdrop during letter write-on, full blaze on steps 28..29
@@ -166,9 +175,9 @@ export function createFlasherController(ctx) {
         let f = 1.0;
         if (flashMode === 'cam') {
           if (mode53 === 0) {
-            // 簾落し: cascade top (+75°, lIdx=10) down to bottom (-75°, lIdx=0)
-            const topDownIdx = (nLatTiers - 1) - item.lIdx; // 0 (North) .. 10 (South)
-            const dropFront = Math.min(nLatTiers - 1, Math.floor((subStep + 1) * 1.15));
+            // 簾落し: cascade top (north end) down to bottom (south end)
+            const topDownIdx = (nLatTiers - 1) - item.lIdx; // 0 = North
+            const dropFront = Math.min(nLatTiers - 1, Math.floor((subStep + 1) * 0.1045 * nLatTiers));
             f = (topDownIdx <= dropFront) ? 1.0 : 0.06;
           } else if (mode53 === 1) {
             // 横開き: alternating latitude bands pulse along with meridian opening
@@ -199,9 +208,7 @@ export function createFlasherController(ctx) {
       });
 
       // M-23: Per-character "文字書" (steps 20..27 sequential write-on, steps 28..29 full hold)
-      let letterAvg = activeFactor;
       if (letterCharGroups.length > 0) {
-        let lSum = 0;
         letterCharGroups.forEach((cg) => {
           let f = activeFactor;
           if (flashMode === 'cam' && mode53 === 2) {
@@ -209,26 +216,17 @@ export function createFlasherController(ctx) {
             const litCount = subStep >= 8 ? totalSide : Math.ceil(((subStep + 1) / 8) * totalSide);
             f = (cg.orderIdx < litCount) ? 1.05 : 0.06;
           }
-          lSum += f;
-          setPair(cg.pair, f);
+          setPair(cg.pair, f, 0.62);
+          setLetterFace(cg);
         });
-        letterAvg = lSum / letterCharGroups.length;
       }
       setPair(letterWhite, activeFactor);
       setPair(letterYellow, activeFactor);
 
-      if (letterFaceMat) {
-        const targetFaceGlow = flashMode === 'off' ? 0.0 : (envMode === 'day' ? 0.22 : (envMode === 'dusk' ? 0.62 : 0.82)) * Math.max(0.25, letterAvg);
-        if (letterFaceMat._glowLevel === undefined || forceSnap) {
-          letterFaceMat._glowLevel = targetFaceGlow;
-        } else {
-          const faceAlpha = 1.0 - Math.exp(-17.3 * safeDt);
-          letterFaceMat._glowLevel += (targetFaceGlow - letterFaceMat._glowLevel) * faceAlpha;
-        }
-        letterFaceMat.emissiveIntensity = letterFaceMat._glowLevel;
-      }
-      setPair(spireWhite, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep30 % 2 === 0) ? 1.0 : 0.40) : (0.75 + 0.25 * Math.sin(t * 3.5))));
-      setPair(spireYellow, flashMode === 'off' ? 0.0 : (flashMode === 'cam' ? ((camStep30 % 2 === 1) ? 1.0 : 0.40) : (0.75 + 0.25 * Math.cos(t * 3.5))));
+      // 球面の小さな丸い灯。点滅の記録がないので、点灯中は常時点灯とする（推測）
+      setPair(globeLamp, activeFactor, 1.5);
+      // 頂部の平たい灯。写真では強く光る。点滅の記録がないので常時点灯とする（推測）
+      setPair(spireWhite, activeFactor, 1.6);
 
       const merAvg = meridianNeonGroups.length ? (merSum / meridianNeonGroups.length) : 0.5;
       const latAvg = latitudeNeonGroups.length ? (latSum / latitudeNeonGroups.length) : 0.5;
@@ -238,7 +236,8 @@ export function createFlasherController(ctx) {
       }
       if (neonWarmBounce) {
         neonWarmBounce.color.copy(cWarm53Bounce);
-        neonWarmBounce.intensity = (0.38 + 0.55 * latAvg) * bounceScale * activeFactor;
+        // 明るい金属板に赤い点が映り込みすぎないよう、1953年版では弱くする
+        neonWarmBounce.intensity = (0.38 + 0.55 * latAvg) * 0.28 * bounceScale * activeFactor;
       }
       if (neonRoofSpill) {
         neonRoofSpill.color.copy(cWarm53Bounce).lerp(cCyan53Bounce, 0.35);

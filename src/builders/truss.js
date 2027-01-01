@@ -8,7 +8,7 @@ import { spherePt, addCylinderBetween, addAngleBeamBetween, addTubePath, basisFr
  */
 export function buildLowerTrussAndMaintenance(ctx) {
   const {
-    gTruss, gSphere1953, gBand, gHW, gMaint, gMaint1953,
+    gTruss, gSphere1953, gBand, gHW, gMaint, gMaint1953, gMaint1960s,
     mats, instBolts,
   } = ctx;
 
@@ -17,8 +17,8 @@ export function buildLowerTrussAndMaintenance(ctx) {
   // =========================================================================
   // Primary-photo verified HEXAGONAL 6-LEGGED SPLAYED TRUSS + TAPERED CONCRETE PIERS (彰国社『建築写真文庫75』完全準拠)
   const nLegs = 6;
-  const yTiers = [0.95, 2.75, 4.65];
-  const rTiers = [5.35, 4.43, 3.51];
+  const yTiers = [1.45, 2.85, 4.65];
+  const rTiers = [5.15, 4.42, 3.51];
   const tierPts = yTiers.map((y, ti) => {
     const arr = [];
     for (let i = 0; i < nLegs; i++) {
@@ -32,21 +32,21 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const pBot = tierPts[0][i], pMid = tierPts[1][i], pTop = tierPts[2][i];
     const ang = (i * Math.PI * 2) / nLegs;
     // Concrete plinth pad + tapered frustum pier (台形コンクリート基礎台)
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.16, 1.26), mats.concretePier);
-    pad.position.set(pBot.x, 0.08, pBot.z);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.20, 1.45), mats.concretePier);
+    pad.position.set(pBot.x, 0.10, pBot.z);
     pad.rotation.y = -ang;
     gTruss.add(pad);
-    const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 0.76, 4), mats.concretePier);
-    pier.position.set(pBot.x, 0.54, pBot.z);
+    const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.84, 1.22, 4), mats.concretePier);
+    pier.position.set(pBot.x, 0.81, pBot.z);
     pier.rotation.y = -ang + Math.PI * 0.25;
     gTruss.add(pier);
-    const bp = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.66), mats.steelDark);
-    bp.position.set(pBot.x, 0.94, pBot.z);
+    const bp = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.66), mats.trussSteel);
+    bp.position.set(pBot.x, yTiers[0] - 0.01, pBot.z);
     bp.rotation.y = -ang;
     gTruss.add(bp);
     for (const [dx, dz] of [[-0.24,-0.24],[0.24,-0.24],[-0.24,0.24],[0.24,0.24]]) {
-      const off = new THREE.Vector3(dx, 0.97, dz).applyAxisAngle(new THREE.Vector3(0, 1, 0), -ang);
-      instBolts.push({ pos: new THREE.Vector3(pBot.x + off.x, 0.97, pBot.z + off.z), normal: new THREE.Vector3(0, 1, 0), scale: 1.5 });
+      const off = new THREE.Vector3(dx, 0, dz).applyAxisAngle(new THREE.Vector3(0, 1, 0), -ang);
+      instBolts.push({ pos: new THREE.Vector3(pBot.x + off.x, yTiers[0] + 0.02, pBot.z + off.z), normal: new THREE.Vector3(0, 1, 0), scale: 1.5 });
     }
 
     // Slender built-up 3-chord laced leg strut (matching Image 3)
@@ -57,21 +57,21 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const cB0 = pBot.clone().addScaledVector(tanDir, -0.13), cB1 = pTop.clone().addScaledVector(tanDir, -0.10);
     const cC0 = pBot.clone().addScaledVector(vLeg, -0.16), cC1 = pTop.clone().addScaledVector(vLeg, -0.12);
     for (const [q0, q1] of [[cA0, cA1], [cB0, cB1], [cC0, cC1]]) {
-      addAngleBeamBetween(gTruss, q0, q1, 0.095, 0.014, mats.steelDark);
+      addAngleBeamBetween(gTruss, q0, q1, 0.095, 0.014, mats.trussSteel);
     }
     for (let b = 0; b < 9; b++) {
       const fb = b / 9, fn = (b + 1) / 9;
       const pa0 = cA0.clone().lerp(cA1, fb), pb0 = cB0.clone().lerp(cB1, fb), pc0 = cC0.clone().lerp(cC1, fb);
       const pa1 = cA0.clone().lerp(cA1, fn), pb1 = cB0.clone().lerp(cB1, fn), pc1 = cC0.clone().lerp(cC1, fn);
-      addCylinderBetween(gTruss, pa0, pb0, 0.018, 0.018, mats.steelDark, 5);
-      addCylinderBetween(gTruss, pa0, b % 2 === 0 ? pb1 : pc1, 0.016, 0.016, mats.steelDark, 5);
-      addCylinderBetween(gTruss, pb0, b % 2 === 0 ? pc1 : pa1, 0.016, 0.016, mats.steelDark, 5);
+      addCylinderBetween(gTruss, pa0, pb0, 0.018, 0.018, mats.trussSteel, 5);
+      addCylinderBetween(gTruss, pa0, b % 2 === 0 ? pb1 : pc1, 0.016, 0.016, mats.trussSteel, 5);
+      addCylinderBetween(gTruss, pb0, b % 2 === 0 ? pc1 : pa1, 0.016, 0.016, mats.trussSteel, 5);
     }
 
     for (const pn of [pMid, pTop]) {
       const nOut = new THREE.Vector3(pn.x, 0, pn.z).normalize();
       const { u, v } = basisFromNormal(nOut);
-      const gp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.036), mats.steelDark);
+      const gp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.036), mats.trussSteel);
       gp.position.copy(pn);
       gp.lookAt(pn.clone().add(nOut));
       gTruss.add(gp);
@@ -87,17 +87,17 @@ export function buildLowerTrussAndMaintenance(ctx) {
     for (let i = 0; i < nLegs; i++) {
       const ni = (i + 1) % nLegs;
       const pa = tierPts[t][i], pb = tierPts[t][ni];
-      addAngleBeamBetween(gTruss, pa, pb, 0.13, 0.018, mats.steelDark);
+      addAngleBeamBetween(gTruss, pa, pb, 0.13, 0.018, mats.trussSteel);
       if (t === 1) {
         const paD = pa.clone().add(new THREE.Vector3(0, -0.28, 0));
         const pbD = pb.clone().add(new THREE.Vector3(0, -0.28, 0));
-        addAngleBeamBetween(gTruss, paD, pbD, 0.09, 0.013, mats.steelDark);
+        addAngleBeamBetween(gTruss, paD, pbD, 0.09, 0.013, mats.trussSteel);
         const pMidSpan = pa.clone().lerp(pb, 0.5);
         const pMidLow = pMidSpan.clone().add(new THREE.Vector3(0, -0.28, 0));
-        addAngleBeamBetween(gTruss, pMidSpan, tierPts[2][i], 0.085, 0.013, mats.steelDark);
-        addAngleBeamBetween(gTruss, pMidSpan, tierPts[2][ni], 0.085, 0.013, mats.steelDark);
-        addAngleBeamBetween(gTruss, pMidLow, tierPts[0][i].clone().lerp(pa, 0.55), 0.080, 0.012, mats.steelDark);
-        addAngleBeamBetween(gTruss, pMidLow, tierPts[0][ni].clone().lerp(pb, 0.55), 0.080, 0.012, mats.steelDark);
+        addAngleBeamBetween(gTruss, pMidSpan, tierPts[2][i], 0.085, 0.013, mats.trussSteel);
+        addAngleBeamBetween(gTruss, pMidSpan, tierPts[2][ni], 0.085, 0.013, mats.trussSteel);
+        addAngleBeamBetween(gTruss, pMidLow, tierPts[0][i].clone().lerp(pa, 0.55), 0.080, 0.012, mats.trussSteel);
+        addAngleBeamBetween(gTruss, pMidLow, tierPts[0][ni].clone().lerp(pb, 0.55), 0.080, 0.012, mats.trussSteel);
       }
     }
   }
@@ -109,12 +109,12 @@ export function buildLowerTrussAndMaintenance(ctx) {
     const a = (i * Math.PI * 2) / 24;
     cradlePts.push(new THREE.Vector3(rCradle * Math.cos(a), yCradle, rCradle * Math.sin(a)));
   }
-  addTubePath(gTruss, cradlePts, 0.088, mats.steelDark, true, 8, 2);
+  addTubePath(gTruss, cradlePts, 0.088, mats.trussSteel, true, 8, 2);
   for (let i = 0; i < nLegs; i++) {
     const a = (i * Math.PI * 2) / nLegs;
-    addAngleBeamBetween(gTruss, tierPts[2][i], new THREE.Vector3(rCradle * Math.cos(a), yCradle, rCradle * Math.sin(a)), 0.12, 0.018, mats.steelDark);
+    addAngleBeamBetween(gTruss, tierPts[2][i], new THREE.Vector3(rCradle * Math.cos(a), yCradle, rCradle * Math.sin(a)), 0.12, 0.018, mats.trussSteel);
     for (const da of [-0.28, 0.28]) {
-      addAngleBeamBetween(gTruss, tierPts[2][i], new THREE.Vector3(rCradle * Math.cos(a + da), yCradle, rCradle * Math.sin(a + da)), 0.085, 0.013, mats.steelDark);
+      addAngleBeamBetween(gTruss, tierPts[2][i], new THREE.Vector3(rCradle * Math.cos(a + da), yCradle, rCradle * Math.sin(a + da)), 0.085, 0.013, mats.trussSteel);
     }
   }
 
@@ -124,6 +124,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     addAngleBeamBetween(gTruss, new THREE.Vector3(0, 4.65, 0), tierPts[2][i], 0.11, 0.015, mats.steelDark);
   }
 
+  // 1960年代版だけに置く（ADR-004: 1953年の屋上写真では球の下が開けていて、盤や足場は写っていない）
   // 8 Multi-bay inner transformer support frames + primary conduit risers up central mast
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
@@ -132,17 +133,17 @@ export function buildLowerTrussAndMaintenance(ctx) {
     for (const s of [-0.52, 0.52]) {
       const p0 = new THREE.Vector3(rx, 2.35, rz).addScaledVector(tVec, s);
       const p1 = new THREE.Vector3(rx, 3.40, rz).addScaledVector(tVec, s);
-      addCylinderBetween(gMaint, p0, p1, 0.026, 0.026, mats.steelDark, 6);
+      addCylinderBetween(gMaint1960s, p0, p1, 0.026, 0.026, mats.steelDark, 6);
     }
     for (const sy of [2.52, 2.98]) {
       addCylinderBetween(
-        gMaint,
+        gMaint1960s,
         new THREE.Vector3(rx, sy, rz).addScaledVector(tVec, -0.54),
         new THREE.Vector3(rx, sy, rz).addScaledVector(tVec, 0.54),
         0.022, 0.022, mats.steelDark, 6
       );
     }
-    addTubePath(gMaint, [
+    addTubePath(gMaint1960s, [
       new THREE.Vector3(rx, 3.35, rz),
       new THREE.Vector3(0.36 * Math.cos(a), 4.65, 0.36 * Math.sin(a)),
       new THREE.Vector3(0.26 * Math.cos(a), 9.20, 0.26 * Math.sin(a))
@@ -325,14 +326,11 @@ export function buildLowerTrussAndMaintenance(ctx) {
   }
 
   // =========================================================================
-  // 1D. SHOWA RIVETED GUSSET PLATES & FORGED TURNBUCKLE TENSION BRACES (Item #4)
+  // 1D. SHOWA RIVETED GUSSET PLATES (Item #4)
   // =========================================================================
   const rivetPositions = [];
   for (let t = 1; t < 2; t++) {
     for (let i = 0; i < nLegs; i++) {
-      const ni = (i + 1) % nLegs;
-      const pA = tierPts[t][i], pB = tierPts[t + 1][ni];
-      const pC = tierPts[t][ni], pD = tierPts[t + 1][i];
       const aLeg = (i * Math.PI * 2) / nLegs;
       const nOut = new THREE.Vector3(Math.cos(aLeg), 0, Math.sin(aLeg));
       const tOut = new THREE.Vector3(-Math.sin(aLeg), 0, Math.cos(aLeg));
@@ -343,35 +341,22 @@ export function buildLowerTrussAndMaintenance(ctx) {
           rivetPositions.push(pn.clone().addScaledVector(tOut, dr).addScaledVector(nOut, -0.022).add(new THREE.Vector3(0, dy, 0)));
         }
       }
-      for (const [q0, q1, frac] of [[pA, pB, 0.30], [pC, pD, 0.70]]) {
-        const pm = q0.clone().lerp(q1, frac);
-        const dir = q1.clone().sub(q0).normalize();
-        const tb0 = pm.clone().addScaledVector(dir, -0.14);
-        const tb1 = pm.clone().addScaledVector(dir, 0.14);
-        const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-        for (const s of [-0.024, 0.024]) {
-          addCylinderBetween(gTruss, tb0.clone().addScaledVector(perp, s), tb1.clone().addScaledVector(perp, s), 0.014, 0.014, mats.bolt, 6);
-        }
-        addCylinderBetween(gTruss, tb0.clone().addScaledVector(dir, -0.03), tb0.clone().addScaledVector(dir, 0.025), 0.034, 0.034, mats.steelDark, 8);
-        addCylinderBetween(gTruss, tb1.clone().addScaledVector(dir, -0.025), tb1.clone().addScaledVector(dir, 0.03), 0.034, 0.034, mats.steelDark, 8);
-      }
     }
   }
   const sphereRivetPositions1953 = [];
   const gussetTarget1953 = gSphere1953;
   if (gussetTarget1953) {
     const lonStep = 360 / N_MERIDIANS;
-    for (const latDeg of [-45, -15, 15, 45]) {
+    const gussetMatrices = [];
+    for (const latDeg of [-50, -20, 20, 50]) {
       for (let mi = 0; mi < N_MERIDIANS; mi++) {
         const lonDeg = mi * lonStep;
         const pInt = spherePt(SPHERE_R - 0.01, latDeg, lonDeg);
         const nrm = pInt.clone().sub(new THREE.Vector3(0, SPHERE_CY, 0)).normalize();
         const { u, v } = basisFromNormal(nrm);
-        const gp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.020), mats.steelDark);
         const m4 = new THREE.Matrix4().makeBasis(u, v, nrm);
-        gp.quaternion.setFromRotationMatrix(m4);
-        gp.position.copy(pInt);
-        gussetTarget1953.add(gp);
+        m4.setPosition(pInt);
+        gussetMatrices.push(m4);
         for (const du of [-0.075, 0.075]) {
           for (const dv of [-0.075, 0.075]) {
             sphereRivetPositions1953.push(pInt.clone().addScaledVector(u, du).addScaledVector(v, dv).addScaledVector(nrm, 0.014));
@@ -379,6 +364,10 @@ export function buildLowerTrussAndMaintenance(ctx) {
         }
       }
     }
+    const gussetInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.24, 0.020), mats.steelDark, gussetMatrices.length);
+    gussetMatrices.forEach((m, i) => gussetInst.setMatrixAt(i, m));
+    gussetInst.frustumCulled = false;
+    gussetTarget1953.add(gussetInst);
   }
   const rivetGeo = new THREE.SphereGeometry(0.014, 6, 5);
   const rivetInst = new THREE.InstancedMesh(rivetGeo, mats.bolt, rivetPositions.length);
@@ -518,7 +507,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
   }
 
   // 1) Lower truss inspection deck (y = 2.75 m, r = 2.15 to 3.45 m)
-  addAnnularCatwalk(gMaint, 2.75, 2.15, 3.45, 40, 16, false);
+  addAnnularCatwalk(gMaint1960s, 2.75, 2.15, 3.45, 40, 16, false);
 
   // 2) Interior equatorial maintenance catwalk (y = 7.90 m, r = 3.75 to 4.65 m) + radial brackets
   addAnnularCatwalk(gMaint, 7.90, 3.75, 4.65, 48, 24, true);
@@ -531,53 +520,17 @@ export function buildLowerTrussAndMaintenance(ctx) {
 
   // 3) North polar crown inspection deck (parametric below north pole; outer r=1.82 accepts offset vertical ladder)
   const yNorthDeck = SPHERE_CY + SPHERE_R - 0.60;
-  addAnnularCatwalk(gMaint, yNorthDeck, 0.45, 1.82, 24, 12, false);
+  addAnnularCatwalk(gMaint1960s, yNorthDeck, 0.45, 1.82, 24, 12, false);
 
   // 4) Safety-caged vertical access ladders: roof -> lower deck -> equatorial deck -> north polar deck
   const ladA = THREE.MathUtils.degToRad(15);
-  addCagedVerticalLadder(gMaint, 3.55 * Math.cos(ladA), 3.55 * Math.sin(ladA), ladA, 0.0, 4.75, 2.20);
+  addCagedVerticalLadder(gMaint1960s, 3.55 * Math.cos(ladA), 3.55 * Math.sin(ladA), ladA, 0.0, 4.75, 2.20);
   // T3-04: Offset vertical ladder to r=1.72 m, yaw=215° so it clears solid disk (r=1.10), slip-ring, srRoof & ring-gear guard (r=1.55)
   const mastLadA = THREE.MathUtils.degToRad(215);
-  addCagedVerticalLadder(gMaint, 1.72 * Math.cos(mastLadA), 1.72 * Math.sin(mastLadA), mastLadA, 2.75, yNorthDeck, 3.55);
+  addCagedVerticalLadder(gMaint1960s, 1.72 * Math.cos(mastLadA), 1.72 * Math.sin(mastLadA), mastLadA, 2.75, yNorthDeck, 3.55);
+  addCagedVerticalLadder(gMaint1953, 1.72 * Math.cos(mastLadA), 1.72 * Math.sin(mastLadA), mastLadA, 4.25, yNorthDeck, 4.80);
 
-  // 5) Exterior Spherical Rolling Inspection Ladder (1953 smooth shell only; avoids clipping 1960s pleats)
-  const rollTarget = gMaint1953 || gMaint;
-  const rollLon = THREE.MathUtils.degToRad(-24);
-  const rTan = new THREE.Vector3(-Math.sin(rollLon), 0, Math.cos(rollLon));
-  const rRad = new THREE.Vector3(Math.cos(rollLon), 0, Math.sin(rollLon));
-  const rollR = SPHERE_R + 0.26;
-  const railL = [], railR = [], guardL = [], guardR = [];
-  for (let lat = -58; lat <= 68; lat += 3) {
-    const phi = THREE.MathUtils.degToRad(lat);
-    const cp = Math.cos(phi), sp = Math.sin(phi);
-    const base = new THREE.Vector3(rollR * cp * rRad.x, SPHERE_CY + rollR * sp, rollR * cp * rRad.z);
-    const outN = new THREE.Vector3(cp * rRad.x, sp, cp * rRad.z);
-    railL.push(base.clone().addScaledVector(rTan, -0.21));
-    railR.push(base.clone().addScaledVector(rTan, 0.21));
-    guardL.push(base.clone().addScaledVector(rTan, -0.21).addScaledVector(outN, 0.28));
-    guardR.push(base.clone().addScaledVector(rTan, 0.21).addScaledVector(outN, 0.28));
-    addCylinderBetween(rollTarget, base.clone().addScaledVector(rTan, -0.21), base.clone().addScaledVector(rTan, 0.21), 0.013, 0.013, mats.steelPainted, 5);
-    if (lat % 15 === 0) {
-      for (const s of [-0.21, 0.21]) {
-        const p0 = base.clone().addScaledVector(rTan, s);
-        addCylinderBetween(rollTarget, p0, p0.clone().addScaledVector(outN, 0.28), 0.012, 0.012, mats.steelPainted, 5);
-      }
-    }
-  }
-  addTubePath(rollTarget, railL, 0.022, mats.steelPainted, false, 6, 1);
-  addTubePath(rollTarget, railR, 0.022, mats.steelPainted, false, 6, 1);
-  addTubePath(rollTarget, guardL, 0.016, mats.safetyYellow, false, 5, 1);
-  addTubePath(rollTarget, guardR, 0.016, mats.safetyYellow, false, 5, 1);
-  for (const endLat of [-58, 68]) {
-    const phi = THREE.MathUtils.degToRad(endLat);
-    const cp = Math.cos(phi), sp = Math.sin(phi);
-    const pC = new THREE.Vector3((SPHERE_R + 0.14) * cp * rRad.x, SPHERE_CY + (SPHERE_R + 0.14) * sp, (SPHERE_R + 0.14) * cp * rRad.z);
-    for (const s of [-0.24, 0.24]) {
-      const wp = pC.clone().addScaledVector(rTan, s);
-      addCylinderBetween(rollTarget, wp.clone().addScaledVector(rTan, -0.04), wp.clone().addScaledVector(rTan, 0.04), 0.095, 0.095, mats.brass, 10);
-      addCylinderBetween(rollTarget, wp.clone().addScaledVector(rTan, -0.055), wp.clone().addScaledVector(rTan, 0.055), 0.032, 0.032, mats.steelDark, 8);
-    }
-  }
+  // 5) 球の外側の移動はしごは、どの写真にも写っていないため置かない（ADR-004）
 
   // 6) Main 50kW Distribution Board (主分電盤) & Mechanical Flasher Cabinet (換気口付き点滅器盤)
   function addElectricalCabinet(parent, x, yBase, z, yawRad, w, h, d, hasLouvers) {
@@ -614,36 +567,38 @@ export function buildLowerTrussAndMaintenance(ctx) {
   }
   const cabA1 = THREE.MathUtils.degToRad(-65);
   const cabA2 = THREE.MathUtils.degToRad(-115);
-  addElectricalCabinet(gMaint, 2.80 * Math.cos(cabA1), 2.75, 2.80 * Math.sin(cabA1), -cabA1 + Math.PI / 2, 1.15, 1.55, 0.48, false);
-  addElectricalCabinet(gMaint, 2.80 * Math.cos(cabA2), 2.75, 2.80 * Math.sin(cabA2), -cabA2 + Math.PI / 2, 1.25, 1.40, 0.55, true);
+  addElectricalCabinet(gMaint1960s, 2.80 * Math.cos(cabA1), 2.75, 2.80 * Math.sin(cabA1), -cabA1 + Math.PI / 2, 1.15, 1.55, 0.48, false);
+  addElectricalCabinet(gMaint1960s, 2.80 * Math.cos(cabA2), 2.75, 2.80 * Math.sin(cabA2), -cabA2 + Math.PI / 2, 1.25, 1.40, 0.55, true);
 
   // 7) Primary Steel Conduit Rings & Waterproof Pull Boxes (ジョイントボックス) + Copper Ground Down-Conductor
   const conduitRings = [
-    { y: 2.55, r: 2.48, nBoxes: 8 },
+    { y: 2.55, r: 2.48, nBoxes: 8, parent: gMaint1960s },
     { y: SPHERE_CY, r: SPHERE_R - 0.14, nBoxes: 12 },
     { y: SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: 15.18, r: 1.58, nBoxes: 4 },
   ];
   conduitRings.forEach((cr) => {
+    const parent = cr.parent || gMaint;
     const pts = [];
     for (let i = 0; i < 32; i++) {
       const a = (i * Math.PI * 2) / 32;
       pts.push(new THREE.Vector3(cr.r * Math.cos(a), cr.y, cr.r * Math.sin(a)));
     }
-    addTubePath(gMaint, pts, 0.022, mats.conduit, true, 6, 1);
+    addTubePath(parent, pts, 0.022, mats.conduit, true, 6, 1);
     for (let b = 0; b < cr.nBoxes; b++) {
       const a = (b * Math.PI * 2) / cr.nBoxes;
       const jb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.12), mats.cabinet);
       jb.position.set(cr.r * Math.cos(a), cr.y, cr.r * Math.sin(a));
       jb.rotation.y = -a;
-      gMaint.add(jb);
+      parent.add(jb);
     }
   });
   // T3-11: Split lightning down-conductor cleanly across flexible braided expansion joints
-  addCylinderBetween(gMaint, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, 8.38, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint1960s, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, 8.38, 0.0), 0.014, 0.014, mats.copper, 6);
   addCylinderBetween(gMaint, new THREE.Vector3(0.20, 8.66, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R - 0.16, 0.0), 0.014, 0.014, mats.copper, 6);
-  addCylinderBetween(gMaint, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint1960s, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint1953, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.1, 0.0), 0.014, 0.014, mats.copper, 6);
 
   // M-21: Lightning-rod flexible copper bonding braid across rotating shaft/polar joint & rooftop earthing test box ("接地試験箱")
   const braidPts = [
@@ -662,13 +617,13 @@ export function buildLowerTrussAndMaintenance(ctx) {
   // Rooftop earthing test box (接地試験箱) at y = 0.35 m
   const earthBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.16), mats.cabinet);
   earthBox.position.set(0.26, 0.36, 0.12);
-  gMaint.add(earthBox);
+  gMaint1960s.add(earthBox);
   const earthPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.02), mats.safetyYellow);
   earthPlate.position.set(0.26, 0.42, 0.205);
-  gMaint.add(earthPlate);
+  gMaint1960s.add(earthPlate);
   const earthBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.015), mats.copper);
   earthBar.position.set(0.26, 0.18, 0.14);
-  gMaint.add(earthBar);
+  gMaint1960s.add(earthBar);
 
   // M-20: Rooftop Flasher / Substation Control Shack ("点滅器室") with rain canopy, louvers & overhead power conduit bridge
   const shack = new THREE.Group();
@@ -709,38 +664,56 @@ export function buildLowerTrussAndMaintenance(ctx) {
   const ventCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.12, 10), mats.steelDark);
   ventCap.position.set(0.55, 2.68, -0.35);
   shack.add(ventCap);
-  gMaint.add(shack);
+  gMaint1960s.add(shack);
 
   // Overhead 3-conduit main power bridge (主幹電源配管) from shack roof weatherhead into lower truss ring (y = 2.55 m)
   const pShackOut = new THREE.Vector3(-4.65, 2.42, -4.55);
   const pTrussIn = new THREE.Vector3(-1.75, 2.55, -1.75);
   const bridgePerp = new THREE.Vector3(0.707, 0, -0.707);
   // T3-09: Steel weatherhead mast & roof flashing flange at shack eave
-  addCylinderBetween(gMaint, new THREE.Vector3(pShackOut.x, 2.26, pShackOut.z), new THREE.Vector3(pShackOut.x, 2.48, pShackOut.z), 0.11, 0.11, mats.steelDark, 10);
+  addCylinderBetween(gMaint1960s, new THREE.Vector3(pShackOut.x, 2.26, pShackOut.z), new THREE.Vector3(pShackOut.x, 2.48, pShackOut.z), 0.11, 0.11, mats.steelDark, 10);
   const whHood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.24), mats.steelDark);
   whHood.position.set(pShackOut.x, 2.48, pShackOut.z);
   whHood.rotation.y = Math.PI * 0.25;
-  gMaint.add(whHood);
+  gMaint1960s.add(whHood);
   for (const off of [-0.10, 0.0, 0.10]) {
     const b0 = pShackOut.clone().addScaledVector(bridgePerp, off);
     const b1 = pTrussIn.clone().addScaledVector(bridgePerp, off);
-    addCylinderBetween(gMaint, b0, b1, 0.026, 0.026, mats.conduit, 6);
+    addCylinderBetween(gMaint1960s, b0, b1, 0.026, 0.026, mats.conduit, 6);
   }
   // Conduit tray support strut mid-span
   const pMidBridge = pShackOut.clone().lerp(pTrussIn, 0.5);
-  addCylinderBetween(gMaint, new THREE.Vector3(pMidBridge.x, 0.0, pMidBridge.z), pMidBridge, 0.032, 0.032, mats.steelDark, 6);
+  addCylinderBetween(gMaint1960s, new THREE.Vector3(pMidBridge.x, 0.0, pMidBridge.z), pMidBridge, 0.032, 0.032, mats.steelDark, 6);
 
   // 8) EXACTLY 250 Distributed 15kV 200V 50Hz Magnetic Potted Neon Transformers (0.28 x 0.12 x 0.12m)
   //    Zone A: 64 + Zone B: 96 + Zone C: 72 + Zone D: 18 = 250 units
+  //    Zone A は、1960年代版では架台の中、1953年版では球の中（緯度±18°）に置く。置き場所の記録はない（推測）
   const txSpecs = [];
+  const txSpecsA1960s = [];
+  const txSpecsA1953 = [];
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     for (const ty of [2.604, 3.064]) {
       for (const s of [-0.39, -0.13, 0.13, 0.39]) {
-        txSpecs.push({
+        txSpecsA1960s.push({
           pos: new THREE.Vector3(2.15 * Math.cos(a), ty, 2.15 * Math.sin(a)).addScaledVector(tVec, s),
           yaw: -a, angle: a, sOff: s, conduitY: 2.55, conduitR: 2.48,
+        });
+      }
+    }
+  }
+  for (const sgn of [-1, 1]) {
+    const latRad = THREE.MathUtils.degToRad(sgn * 18);
+    const rRing = SPHERE_R * Math.cos(latRad) - 0.34;
+    const yRing = SPHERE_CY + SPHERE_R * Math.sin(latRad);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI * 2) / 16;
+      const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+      for (const s of [-0.17, 0.17]) {
+        txSpecsA1953.push({
+          pos: new THREE.Vector3(rRing * Math.cos(a), yRing, rRing * Math.sin(a)).addScaledVector(tVec, s),
+          yaw: -a, angle: a, sOff: s, conduitY: yRing, conduitR: rRing - 0.06,
         });
       }
     }
@@ -792,11 +765,12 @@ export function buildLowerTrussAndMaintenance(ctx) {
   const txBushGeo = new THREE.CylinderGeometry(0.015, 0.020, 0.075, 6);
   const txGtoGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 1.0, 5);
   const txGlandGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.032, 6);
-  const txInst = new THREE.InstancedMesh(txBodyGeo, mats.transformer, txSpecs.length);
-  const bushInst = new THREE.InstancedMesh(txBushGeo, mats.porcelain, txSpecs.length * 2);
+  function addTransformerInstances(parent, specs) {
+  const txInst = new THREE.InstancedMesh(txBodyGeo, mats.transformer, specs.length);
+  const bushInst = new THREE.InstancedMesh(txBushGeo, mats.porcelain, specs.length * 2);
   // M-17: 2-segment high-voltage GTO lead cables from every bushing to the zone steel conduit ring (500 leads = 1,000 segs)
-  const gtoInst = new THREE.InstancedMesh(txGtoGeo, mats.hvWire, txSpecs.length * 4);
-  const glandInst = new THREE.InstancedMesh(txGlandGeo, mats.steelDark, txSpecs.length * 2);
+  const gtoInst = new THREE.InstancedMesh(txGtoGeo, mats.hvWire, specs.length * 4);
+  const glandInst = new THREE.InstancedMesh(txGlandGeo, mats.steelDark, specs.length * 2);
   const txDummy = new THREE.Object3D();
   const upY = new THREE.Vector3(0, 1, 0);
   const segDir = new THREE.Vector3();
@@ -812,7 +786,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     inst.setMatrixAt(index, txDummy.matrix);
   };
 
-  txSpecs.forEach((sp, idx) => {
+  specs.forEach((sp, idx) => {
     txDummy.position.copy(sp.pos);
     txDummy.rotation.set(0, sp.yaw, 0);
     txDummy.scale.set(1, 1, 1);
@@ -849,7 +823,11 @@ export function buildLowerTrussAndMaintenance(ctx) {
       glandInst.setMatrixAt(bIdx, txDummy.matrix);
     }
   });
-  gMaint.add(txInst, bushInst, gtoInst, glandInst);
+  parent.add(txInst, bushInst, gtoInst, glandInst);
+  }
+  addTransformerInstances(gMaint, txSpecs);
+  addTransformerInstances(gMaint1960s, txSpecsA1960s);
+  addTransformerInstances(gMaint1953, txSpecsA1953);
 
-  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length, transformerCount: txSpecs.length };
+  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length, transformerCount: txSpecs.length + txSpecsA1960s.length };
 }

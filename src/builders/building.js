@@ -245,6 +245,15 @@ export function buildFujikoshiBuilding(ctx) {
       parentGrp.add(m);
       return m;
     }
+    // 笠木はパラペットの上だけに回す（1枚板にすると屋上全体にふたをして、架台の足元が隠れる）
+    function addCopingRing(over, h, y, mat, parentGrp) {
+      const w = 0.36 + over;
+      const ox = (BLDG_W + over) * 0.5, oz = (BLDG_D + over) * 0.5;
+      for (const sg of [-1, 1]) {
+        addBBox(BLDG_W + over, h, w, BX, y, BZ + sg * (oz - w * 0.5), mat, parentGrp);
+        addBBox(w, h, BLDG_D + over - 2 * w, BX + sg * (ox - w * 0.5), y, BZ, mat, parentGrp);
+      }
+    }
     function addBCyl(p0, p1, r, mat, segs = 6, parentGrp = gBldg1953) {
       const v0 = new THREE.Vector3(p0[0], p0[1], p0[2]);
       const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
@@ -275,7 +284,7 @@ export function buildFujikoshiBuilding(ctx) {
     addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ - BLDG_D * 0.5 + parT * 0.5, bldgWallMat);
     addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX + BLDG_W * 0.5 - parT * 0.5, 0.55, BZ, bldgWallMat);
     addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX - BLDG_W * 0.5 + parT * 0.5, 0.55, BZ, bldgWallMat);
-    addBBox(BLDG_W + 0.26, 0.14, BLDG_D + 0.26, BX, 1.17, BZ, bldgWallMat);
+    addCopingRing(0.26, 0.14, 1.17, bldgWallMat, gBldg1953);
     addBBox(BLDG_W + 0.20, 0.16, BLDG_D + 0.20, BX, -0.22, BZ, bldgWallMat);
 
     // 3-bar tubular rooftop parapet safety guardrail
@@ -432,7 +441,7 @@ export function buildFujikoshiBuilding(ctx) {
     addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ - BLDG_D * 0.5 + parT * 0.5, bldgWhiteSpandrelMat, gBldg1960s);
     addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX + BLDG_W * 0.5 - parT * 0.5, 0.55, BZ, bldgWhiteSpandrelMat, gBldg1960s);
     addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX - BLDG_W * 0.5 + parT * 0.5, 0.55, BZ, bldgWhiteSpandrelMat, gBldg1960s);
-    addBBox(BLDG_W + 0.28, 0.16, BLDG_D + 0.28, BX, 1.17, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+    addCopingRing(0.28, 0.16, 1.17, bldgWhiteSpandrelMat, gBldg1960s);
 
     // 1F Modernist dark-granite colonnade & recessed display windows (y = -27.6..-24.3)
     addBBox(BLDG_W + 0.14, 3.30, BLDG_D + 0.14, BX, -25.95, BZ, bldgStoneMat, gBldg1960s);

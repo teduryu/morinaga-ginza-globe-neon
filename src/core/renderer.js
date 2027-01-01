@@ -199,6 +199,7 @@ export function createRenderPipeline() {
   // and contrast-gated FXAA to prevent Moiré crawling on parallel neon rows.
   // =========================================================================
   let bloomStrength = 1.15;
+  let bloomScale = 1.0; // 時代ごとの倍率。UIのつまみの値とは別に掛ける
   let bloomReady = false;
   let hasMSAA = false;
   let isHDR = false;
@@ -480,7 +481,7 @@ export function createRenderPipeline() {
 
   function renderFrame() {
     const envBloomMult = envMode === 'day' ? 0.14 : (envMode === 'dusk' ? 0.78 : 1.0);
-    const effBloom = bloomStrength * envBloomMult;
+    const effBloom = bloomStrength * envBloomMult * bloomScale;
     if (!bloomReady) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.setRenderTarget(null);
@@ -561,6 +562,7 @@ export function createRenderPipeline() {
     },
     getBloomStrength: () => bloomStrength,
     setBloomStrength: (v) => { bloomStrength = v; },
+    setBloomScale: (v) => { bloomScale = v; },
     getEnvMode: () => envMode,
     setEnvMode: (m) => { envMode = m; updateSkyPalette(m); },
     isHDR: () => isHDR,

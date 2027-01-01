@@ -1,6 +1,6 @@
 # ADR-001: 1953年初代の寸法・格子密度・星個数・裏面文字表記
 
-- **Status**: `ACCEPTED`（2027-01-01 確定）
+- **Status**: `PARTLY SUPERSEDED`（2027-01-01 確定。文字の高さ、経線の本数、緯線の段数は [ADR-004](./ADR-004-1953-photo-measurements.md) で置き換え）
 - **Related IDs**: `M-22`, `M-23`, `M-28`
 
 ## 決定事項（案A採用）

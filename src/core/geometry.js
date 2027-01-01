@@ -74,6 +74,25 @@ function spherePt(r, latDeg, lonDeg) {
     return pts;
   }
 
+/** 中心が明るく縁へ薄れる、丸いにじみの絵柄（加算合成のスプライト用） */
+export function makeSoftGlowSpriteMaterial() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g2 = c.getContext('2d');
+  const g = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.12, 'rgba(255,255,255,0.62)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.20)');
+  g.addColorStop(0.70, 'rgba(255,255,255,0.045)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  g2.fillStyle = g;
+  g2.fillRect(0, 0, 128, 128);
+  return new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+}
+
 export function createNeonTubeHelper(addMeters) {
   return function addNeonTube(parent, pts, radius, pair, closed = false, tubularMult = 1, haloMult = 2.35) {
     if (!pts || pts.length < 2) return null;
