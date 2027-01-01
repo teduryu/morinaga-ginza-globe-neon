@@ -16,7 +16,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | **#26** | Renderer, shaders, bloom, shadows & core geometry | 0 | 5 | 8 | 4 | **17** | `VERIFIED (PR #26)` |
 | **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `VERIFIED (PR #27)` |
 | **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `VERIFIED (PR #28)` |
-| **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `OPEN` |
+| **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `VERIFIED (PR #29)` |
 | **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `OPEN` |
 | **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `OPEN` |
 | **#32** | Docs, ADRs, UI labels & final ledger audit | 0 | 2 | 1 | 4 | **7** | `OPEN` |
@@ -102,19 +102,19 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T4-04` | MEDIUM | `src/controls/flasher.js` | Eliminate 60 fps aliasing on 100 Hz AC ripple and ~41 Hz contact chatter | `OPEN` |
-| `T4-05` | MEDIUM | `src/controls/flasher.js` | Reset per-pair kinetic state on `era`/`flashMode`/`timeOverride` switch | `OPEN` |
-| `T4-06` | MEDIUM | `src/controls/flasher.js`, `src/controls/camera.js` | Make damping frame-rate independent (`1 - Math.exp(-k * dt)`) | `OPEN` |
-| `T4-07` | MEDIUM | `src/controls/camera.js` | Use exponential wheel zoom (`Math.exp(deltaY * k)`) to prevent snap on large deltas | `OPEN` |
-| `T4-08` | MEDIUM | `src/controls/camera.js` | Guard pinch zoom against `lastPinchDist <= 8` spikes | `OPEN` |
-| `T4-09` | LOW | `src/controls/flasher.js` | Fix `crownBeat` modulo for negative `?t=` values | `OPEN` |
-| `T4-10` | LOW | `src/controls/flasher.js` | Guard optional `neonCoolBounce`/`neonWarmBounce` references | `OPEN` |
-| `T4-11` | LOW | `src/main.js` | Use `Number.isFinite` for URL floats and sync `gPinion` with `bandAngle` | `OPEN` |
-| `T4-12` | LOW | `src/main.js`, `index.html` | Make `stat-tx` dynamic per era rather than hardcoded `250` | `OPEN` |
-| `T4-13` | LOW | `src/main.js` | Apply `lyr-wire` across neon and builder-owned materials | `OPEN` |
-| `T4-14` | LOW | `src/main.js`, `index.html` | Sync mobile panel resize state and `aria-expanded` attribute | `OPEN` |
-| `T4-15` | LOW | `src/controls/camera.js` | Shortest-angle `goalTheta` interpolation in `setPreset` | `OPEN` |
-| `T4-16` | LOW | `src/main.js` | Remove redundant bounce light intensities overridden in `flasher.update` | `OPEN` |
+| `T4-04` | MEDIUM | `src/controls/flasher.js` | Eliminate 60 fps aliasing on 100 Hz AC ripple and ~41 Hz contact chatter | `VERIFIED (PR #29)` |
+| `T4-05` | MEDIUM | `src/controls/flasher.js` | Reset per-pair kinetic state on `era`/`flashMode`/`timeOverride` switch | `VERIFIED (PR #29)` |
+| `T4-06` | MEDIUM | `src/controls/flasher.js`, `src/controls/camera.js` | Make damping frame-rate independent (`1 - Math.exp(-k * dt)`) | `VERIFIED (PR #29)` |
+| `T4-07` | MEDIUM | `src/controls/camera.js` | Use exponential wheel zoom (`Math.exp(deltaY * k)`) to prevent snap on large deltas | `VERIFIED (PR #29)` |
+| `T4-08` | MEDIUM | `src/controls/camera.js` | Guard pinch zoom against `lastPinchDist <= 8` spikes | `VERIFIED (PR #29)` |
+| `T4-09` | LOW | `src/controls/flasher.js` | Fix `crownBeat` modulo for negative `?t=` values | `VERIFIED (PR #29)` |
+| `T4-10` | LOW | `src/controls/flasher.js` | Guard optional `neonCoolBounce`/`neonWarmBounce` references | `VERIFIED (PR #29)` |
+| `T4-11` | LOW | `src/main.js` | Use `Number.isFinite` for URL floats and sync `gPinion` with `bandAngle` | `VERIFIED (PR #29)` |
+| `T4-12` | LOW | `src/main.js`, `index.html` | Make `stat-tx` dynamic per era rather than hardcoded `250` | `VERIFIED (PR #29)` |
+| `T4-13` | LOW | `src/main.js` | Apply `lyr-wire` across neon and builder-owned materials | `VERIFIED (PR #29)` |
+| `T4-14` | LOW | `src/main.js`, `index.html` | Sync mobile panel resize state and `aria-expanded` attribute | `VERIFIED (PR #29)` |
+| `T4-15` | LOW | `src/controls/camera.js` | Shortest-angle `goalTheta` interpolation in `setPreset` | `VERIFIED (PR #29)` |
+| `T4-16` | LOW | `src/main.js` | Remove redundant bounce light intensities overridden in `flasher.update` | `VERIFIED (PR #29)` |
 
 ### PR #30 — GLB Geometry, Normals, Gear Mesh & Animation Fixes (8 items)
 

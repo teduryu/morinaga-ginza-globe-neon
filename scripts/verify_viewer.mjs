@@ -374,7 +374,7 @@ class SimpleCDPClient {
     this.listeners.get(method).push(fn);
   }
 
-  send(method, params = {}, timeoutMs = 30000) {
+  send(method, params = {}, timeoutMs = 60000) {
     const id = this.nextId++;
     const payload = Buffer.from(JSON.stringify({ id, method, params }), 'utf8');
     return new Promise((resolve, reject) => {
@@ -420,7 +420,7 @@ async function waitForDebugEndpoint(port, timeoutMs = 15000) {
   throw new Error('Timed out waiting for Chromium CDP endpoint');
 }
 
-async function waitForViewer(cdp, timeoutMs = 30000) {
+async function waitForViewer(cdp, timeoutMs = 60000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const res = await cdp.send('Runtime.evaluate', {

@@ -62,8 +62,9 @@ export function createCameraController(camera, renderer) {
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const midX = 0.5 * (pts[0].x + pts[1].x);
       const midY = 0.5 * (pts[0].y + pts[1].y);
-      if (lastPinchDist !== null && dist > 8) {
-        const scale = lastPinchDist / dist;
+      // T4-08: Guard both lastPinchDist and dist against <= 8 px spikes
+      if (lastPinchDist !== null && lastPinchDist > 8 && dist > 8) {
+        const scale = THREE.MathUtils.clamp(lastPinchDist / dist, 0.5, 2.0);
         camState.goalRadius = THREE.MathUtils.clamp(camState.goalRadius * scale, 1.4, 115);
         applyPanDelta(midX - lastPinchMidX, midY - lastPinchMidY);
       }
@@ -102,15 +103,20 @@ export function createCameraController(camera, renderer) {
   }, { passive: false });
   container.addEventListener('wheel', e => {
     e.preventDefault();
-    const factor = e.ctrlKey ? 0.006 : 0.001;
-    camState.goalRadius = THREE.MathUtils.clamp(camState.goalRadius * (1 + e.deltaY * factor), 1.4, 115);
+    // T4-07: Exponential wheel zoom prevents sign-flip or snap on large deltaY bursts
+    const clampedDelta = THREE.MathUtils.clamp(e.deltaY, -400, 400);
+    const k = e.ctrlKey ? 0.006 : 0.001;
+    camState.goalRadius = THREE.MathUtils.clamp(camState.goalRadius * Math.exp(clampedDelta * k), 1.4, 115);
   }, { passive: false });
 
   function setPreset(name) {
     if (!Object.prototype.hasOwnProperty.call(CAMERA_PRESETS, name)) return false;
     const p = CAMERA_PRESETS[name];
     if (!p) return false;
-    camState.goalTheta = p.theta;
+    // T4-15: Shortest-angle theta interpolation so multi-turn orbits do not unwind wildly
+    const twoPi = Math.PI * 2;
+    const delta = (((p.theta - camState.theta) % twoPi) + Math.PI * 3) % twoPi - Math.PI;
+    camState.goalTheta = camState.theta + delta;
     camState.goalPhi = p.phi;
     camState.goalRadius = p.radius;
     camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
@@ -118,20 +124,29 @@ export function createCameraController(camera, renderer) {
   }
 
   function snapToPreset(name) {
-    if (!setPreset(name)) return false;
-    camState.theta = camState.goalTheta;
-    camState.phi = camState.goalPhi;
-    camState.radius = camState.goalRadius;
+    if (!Object.prototype.hasOwnProperty.call(CAMERA_PRESETS, name)) return false;
+    const p = CAMERA_PRESETS[name];
+    if (!p) return false;
+    camState.goalTheta = p.theta;
+    camState.goalPhi = p.phi;
+    camState.goalRadius = p.radius;
+    camState.goalTarget.set(p.target[0], p.target[1], p.target[2]);
+    camState.theta = p.theta;
+    camState.phi = p.phi;
+    camState.radius = p.radius;
     camState.target.copy(camState.goalTarget);
-    update();
+    update(1 / 60);
     return true;
   }
 
-  function update() {
-    camState.theta += (camState.goalTheta - camState.theta) * 0.12;
-    camState.phi += (camState.goalPhi - camState.phi) * 0.12;
-    camState.radius += (camState.goalRadius - camState.radius) * 0.12;
-    camState.target.lerp(camState.goalTarget, 0.12);
+  function update(dt = 1 / 60) {
+    // T4-06: Frame-rate-independent exponential damping (matches 0.12/frame at 60 fps)
+    const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : (1 / 60);
+    const damp = 1.0 - Math.exp(-7.67 * safeDt);
+    camState.theta += (camState.goalTheta - camState.theta) * damp;
+    camState.phi += (camState.goalPhi - camState.phi) * damp;
+    camState.radius += (camState.goalRadius - camState.radius) * damp;
+    camState.target.lerp(camState.goalTarget, damp);
 
     // Dynamically scale near plane with camera distance for 6x-11x higher depth precision when zoomed out
     const desiredNear = THREE.MathUtils.clamp(camState.radius * 0.015, 0.25, 2.0);
