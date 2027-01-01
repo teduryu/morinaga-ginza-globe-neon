@@ -223,6 +223,62 @@ export function buildLowerTrussAndMaintenance(ctx) {
   auxMotor.position.set(PIN_X, 8.78, 0);
   gTruss.add(auxMotor);
 
+  // M-19: Removable sheet-metal weatherproof enclosures & inspection hatches (toggleable via UI)
+  const gWeatherCovers = new THREE.Group();
+  gTruss.add(gWeatherCovers);
+
+  // (a) Slip-ring collector cylindrical weatherproof drum + conical rain roof + hinged hatches
+  const srDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.32, 24, 1, true), mats.cabinet);
+  srDrum.position.set(0, 9.26, 0);
+  gWeatherCovers.add(srDrum);
+  const srRoof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.18, 24), mats.steelDark);
+  srRoof.position.set(0, 10.00, 0);
+  gWeatherCovers.add(srRoof);
+  const srFlangeBot = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.025, 6, 24), mats.steelDark);
+  srFlangeBot.rotation.x = Math.PI / 2;
+  srFlangeBot.position.set(0, 8.61, 0);
+  gWeatherCovers.add(srFlangeBot);
+  for (const sgn of [-1, 1]) {
+    const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.86, 0.03), mats.steelPainted);
+    hatch.position.set(0, 9.26, sgn * 0.885);
+    gWeatherCovers.add(hatch);
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), mats.brass);
+    latch.position.set(0.18, 9.26, sgn * 0.905);
+    gWeatherCovers.add(latch);
+    for (let ly = -0.24; ly <= 0.24; ly += 0.12) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.34), mats.steelDark);
+      vent.position.set(sgn * 0.885, 9.26 + ly, 0);
+      gWeatherCovers.add(vent);
+    }
+  }
+
+  // (b) Ring gear annular sheet-metal grease/rain guard shroud + safety-yellow trim
+  const gearTopHood = new THREE.Mesh(new THREE.RingGeometry(R_GEAR - 0.14, R_GEAR + 0.17, 40), mats.cabinet);
+  gearTopHood.rotation.x = -Math.PI / 2;
+  gearTopHood.position.set(0, Y_GEAR + 0.135, 0);
+  gearTopHood.material = mats.cabinet.clone();
+  gearTopHood.material.side = THREE.DoubleSide;
+  gWeatherCovers.add(gearTopHood);
+  const gearOuterGuard = new THREE.Mesh(new THREE.CylinderGeometry(R_GEAR + 0.17, R_GEAR + 0.17, 0.24, 40, 1, true), mats.cabinet);
+  gearOuterGuard.position.set(0, Y_GEAR + 0.015, 0);
+  gWeatherCovers.add(gearOuterGuard);
+  const gearSafetyRim = new THREE.Mesh(new THREE.TorusGeometry(R_GEAR + 0.175, 0.018, 6, 40), mats.safetyYellow);
+  gearSafetyRim.rotation.x = Math.PI / 2;
+  gearSafetyRim.position.set(0, Y_GEAR - 0.10, 0);
+  gWeatherCovers.add(gearSafetyRim);
+
+  // (c) Pinion & auxiliary drive motor rain housing with bolted side inspection cover
+  const pinBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 0.62), mats.cabinet);
+  pinBox.position.set(PIN_X, 8.68, 0);
+  gWeatherCovers.add(pinBox);
+  const pinCap = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.70), mats.steelDark);
+  pinCap.position.set(PIN_X, 9.14, 0);
+  pinCap.rotation.z = -0.06;
+  gWeatherCovers.add(pinCap);
+  const pinPlate = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 0.44), mats.steelPainted);
+  pinPlate.position.set(PIN_X + 0.315, 8.68, 0);
+  gWeatherCovers.add(pinPlate);
+
   // 8 Upper Radial Spoke Trusses (y = 10.95 to 11.55 m, clearing y = 8.95-10.0m catwalk headroom!)
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
@@ -342,7 +398,37 @@ export function buildLowerTrussAndMaintenance(ctx) {
   //     & 250 DISTRIBUTED 15kV NEON TRANSFORMERS + CONTROL CABINETS + CONDUITS
   //     Grounded in All Japan Neon-Sign Assoc. Inspection Standard & 1954 Spec
   // =========================================================================
+  // M-20: Procedural perforated steel bar-grating texture for all 3 annular catwalks
+  const grateCan = document.createElement('canvas');
+  grateCan.width = 128; grateCan.height = 128;
+  const gctx = grateCan.getContext('2d');
+  gctx.clearRect(0, 0, 128, 128);
+  gctx.fillStyle = '#4a535e';
+  for (let i = 0; i < 128; i += 16) {
+    gctx.fillRect(i, 0, 5, 128);
+    gctx.fillRect(0, i, 128, 4);
+  }
+  gctx.fillStyle = '#6c7785';
+  for (let i = 0; i < 128; i += 16) {
+    gctx.fillRect(i, 0, 2, 128);
+  }
+  const grateTex = new THREE.CanvasTexture(grateCan);
+  grateTex.wrapS = grateTex.wrapT = THREE.RepeatWrapping;
+  grateTex.repeat.set(18, 18);
+  const grateDeckMat = new THREE.MeshStandardMaterial({
+    map: grateTex,
+    alphaTest: 0.35,
+    transparent: false,
+    side: THREE.DoubleSide,
+    roughness: 0.72,
+    metalness: 0.65,
+  });
+
   function addAnnularCatwalk(parent, yDeck, rIn, rOut, nSegs, nPosts, addInnerRail) {
+    const deckRing = new THREE.Mesh(new THREE.RingGeometry(rIn + 0.02, rOut - 0.02, nSegs, 1), grateDeckMat);
+    deckRing.rotation.x = -Math.PI / 2;
+    deckRing.position.y = yDeck + 0.016;
+    parent.add(deckRing);
     const pIn = [], pOut = [], pMidOut = [], pTopOut = [], pKick = [];
     const pMidIn = [], pTopIn = [];
     for (let i = 0; i < nSegs; i++) {
@@ -544,6 +630,84 @@ export function buildLowerTrussAndMaintenance(ctx) {
   });
   addCylinderBetween(gMaint, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
 
+  // M-21: Lightning-rod flexible copper bonding braid across rotating shaft/polar joint & rooftop earthing test box ("接地試験箱")
+  const braidPts = [
+    new THREE.Vector3(0.20, 8.38, 0.0),
+    new THREE.Vector3(0.32, 8.46, 0.08),
+    new THREE.Vector3(0.34, 8.58, -0.06),
+    new THREE.Vector3(0.20, 8.66, 0.0),
+  ];
+  addTubePath(gMaint, braidPts, 0.016, mats.copper, false, 6, 2.0);
+  const polarBraidPts = [
+    new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R - 0.16, 0.0),
+    new THREE.Vector3(0.30, SPHERE_CY + SPHERE_R - 0.02, 0.06),
+    new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0),
+  ];
+  addTubePath(gMaint, polarBraidPts, 0.015, mats.copper, false, 6, 2.0);
+  // Rooftop earthing test box (接地試験箱) at y = 0.35 m
+  const earthBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.16), mats.cabinet);
+  earthBox.position.set(0.26, 0.36, 0.12);
+  gMaint.add(earthBox);
+  const earthPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.02), mats.safetyYellow);
+  earthPlate.position.set(0.26, 0.42, 0.205);
+  gMaint.add(earthPlate);
+  const earthBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.015), mats.copper);
+  earthBar.position.set(0.26, 0.18, 0.14);
+  gMaint.add(earthBar);
+
+  // M-20: Rooftop Flasher / Substation Control Shack ("点滅器室") with rain canopy, louvers & overhead power conduit bridge
+  const shack = new THREE.Group();
+  shack.position.set(-4.85, 0.0, -4.65);
+  shack.rotation.y = Math.PI * 0.22;
+  const shackBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 1.95), mats.cabinet);
+  shackBody.position.y = 1.125;
+  shack.add(shackBody);
+  // Sloped overhanging rain canopy (防雨庇)
+  const shackRoof = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.12, 2.40), mats.steelDark);
+  shackRoof.position.set(0, 2.30, 0.08);
+  shackRoof.rotation.x = 0.08;
+  shack.add(shackRoof);
+  // Steel access door + awning visor + warning placard
+  const sDoor = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.88, 0.04), mats.steelPainted);
+  sDoor.position.set(-0.42, 0.96, 0.985);
+  shack.add(sDoor);
+  const sHandle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.06), mats.steelDark);
+  sHandle.position.set(-0.08, 0.96, 1.02);
+  shack.add(sHandle);
+  const sSign = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.02), mats.safetyYellow);
+  sSign.position.set(-0.42, 1.54, 1.015);
+  shack.add(sSign);
+  // Side ventilation louvers (for 50 kW relay heat dissipation)
+  for (let ly = 0.55; ly <= 1.75; ly += 0.14) {
+    const lvF = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.045, 0.04), mats.steelDark);
+    lvF.position.set(0.56, ly, 0.985);
+    shack.add(lvF);
+    const lvS = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.95), mats.steelDark);
+    lvS.position.set(1.185, ly, 0);
+    shack.add(lvS);
+  }
+  // Rooftop exhaust vent cowl
+  const ventStack = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.34, 10), mats.steelDark);
+  ventStack.position.set(0.55, 2.48, -0.35);
+  shack.add(ventStack);
+  const ventCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.12, 10), mats.steelDark);
+  ventCap.position.set(0.55, 2.68, -0.35);
+  shack.add(ventCap);
+  gMaint.add(shack);
+
+  // Overhead 3-conduit main power bridge (主幹電源配管) from shack roof into lower truss ring (y = 2.55 m)
+  const pShackOut = new THREE.Vector3(-4.05, 2.38, -3.95);
+  const pTrussIn = new THREE.Vector3(-1.75, 2.55, -1.75);
+  const bridgePerp = new THREE.Vector3(0.707, 0, -0.707);
+  for (const off of [-0.10, 0.0, 0.10]) {
+    const b0 = pShackOut.clone().addScaledVector(bridgePerp, off);
+    const b1 = pTrussIn.clone().addScaledVector(bridgePerp, off);
+    addCylinderBetween(gMaint, b0, b1, 0.026, 0.026, mats.conduit, 6);
+  }
+  // Conduit tray support strut mid-span
+  const pMidBridge = pShackOut.clone().lerp(pTrussIn, 0.5);
+  addCylinderBetween(gMaint, new THREE.Vector3(pMidBridge.x, 0.0, pMidBridge.z), pMidBridge, 0.032, 0.032, mats.steelDark, 6);
+
   // 8) EXACTLY 250 Distributed 15kV 200V 50Hz Magnetic Potted Neon Transformers (0.28 x 0.12 x 0.12m)
   //    Zone A: 64 + Zone B: 96 + Zone C: 72 + Zone D: 18 = 250 units
   const txSpecs = [];
@@ -661,5 +825,5 @@ export function buildLowerTrussAndMaintenance(ctx) {
   gMaint.add(txInst, bushInst, gtoInst, glandInst);
   document.getElementById('stat-tx').textContent = txSpecs.length.toLocaleString();
 
-  return { gPinion, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length };
+  return { gPinion, gWeatherCovers, trussRivetCount: rivetPositions.length, sphereRivetCount1953: sphereRivetPositions1953.length };
 }

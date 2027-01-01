@@ -1,6 +1,7 @@
 import { SPHERE_R, SPHERE_CY, N_MERIDIANS, LAT_DEGS, NEON_PALETTE } from '../constants.js';
 import {
   spherePt, addCylinderBetween, addTubePath, basisFromNormal, makeStar2D,
+  addAviationObstructionLight,
 } from '../core/geometry.js';
 
 /**
@@ -215,5 +216,7 @@ export function buildGlobeAndSpire(ctx) {
   gNeon.add(beaconCore, beaconHalo);
   addCylinderBetween(gSpire, new THREE.Vector3(0, yOrb + 0.44, 0), new THREE.Vector3(0, yOrb + 0.92, 0), 0.020, 0.005, mats.steelDark, 8);
 
-  return { spireWhite, spireYellow };
+  const gAvLight1953 = addAviationObstructionLight(gSpire, yOrb + 0.92, mats);
+
+  return { spireWhite, spireYellow, gAvLight1953 };
 }
