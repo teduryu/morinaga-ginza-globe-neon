@@ -152,7 +152,7 @@ export function createMaterials() {
 
   function applyWeathering(enabled) {
     const steelTargets = [
-      mats.steelDark, mats.steelPainted, mats.sphereShell, mats.concretePier,
+      mats.steelDark, mats.steelPainted, mats.sphereShell,
       mats.transformer, mats.cabinet, mats.grating,
       mats.stripeWhite1960s, mats.stripeTeal1960s, mats.bandFlangeDark1960s,
     ];
@@ -161,6 +161,10 @@ export function createMaterials() {
       m.map = enabled ? weatherTex.steelPatina : null;
       m.needsUpdate = true;
     });
+    // Keep concretePier authentically matte (do not halve roughness with steelRough)
+    mats.concretePier.map = enabled ? weatherTex.steelPatina : null;
+    mats.concretePier.roughnessMap = null;
+    mats.concretePier.needsUpdate = true;
     [mats.letterBox, mats.letterFace, mats.bandDrumWhite1960s, mats.letterBoxRed1960s, mats.letterFaceRed1960s].forEach((m) => {
       m.map = enabled ? weatherTex.letterRain : null;
       m.roughnessMap = enabled ? weatherTex.steelRough : null;
@@ -218,7 +222,8 @@ export function createMaterials() {
       clearcoatRoughness: spec.clear ? 0.04 : 0.10,
       reflectivity: 0.92,
       transparent: spec.clear,
-      opacity: 1.0,
+      opacity: spec.clear ? 0.96 : 1.0,
+      depthWrite: true,
     });
     attachNeonFresnelShader(m, uNeonLit, uIsClear);
     const glow = new THREE.MeshBasicMaterial({
@@ -263,11 +268,11 @@ export function createMaterials() {
       pair.core.color.setHex(hex);
       pair.core.roughness = spec.clear ? 0.06 : 0.12;
       pair.core.transparent = spec.clear;
-      pair.core.opacity = 1.0;
+      pair.core.opacity = spec.clear ? 0.96 : 1.0;
+      pair.core.depthWrite = true;
       pair.core.needsUpdate = true;
       pair.glow.color.setHex(hex);
     });
-    document.querySelectorAll('.palette-btn').forEach((b) => b.classList.toggle('active', b.dataset.palette === mode));
   }
 
   return {

@@ -53,6 +53,9 @@ function spherePt(r, latDeg, lonDeg) {
   }
 
   function basisFromNormal(n) {
+    if (!n || n.lengthSq() < 1e-12) {
+      return { u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, 1, 0) };
+    }
     const nn = n.clone().normalize();
     const ref = Math.abs(nn.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const u = new THREE.Vector3().crossVectors(ref, nn).normalize();
@@ -73,11 +76,24 @@ function spherePt(r, latDeg, lonDeg) {
 
 export function createNeonTubeHelper(addMeters) {
   return function addNeonTube(parent, pts, radius, pair, closed = false, tubularMult = 1, haloMult = 2.35) {
-    if (pts.length < 2) return;
-    for (let i = 0; i < pts.length - 1; i++) addMeters(pts[i].distanceTo(pts[i + 1]));
-    if (closed) addMeters(pts[pts.length - 1].distanceTo(pts[0]));
-    const curve = new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.08);
-    const tubSegs = Math.max(8, Math.round(pts.length * tubularMult));
+    if (!pts || pts.length < 2) return null;
+    const cleanPts = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].distanceToSquared(cleanPts[cleanPts.length - 1]) > 1e-10) {
+        cleanPts.push(pts[i]);
+      }
+    }
+    if (closed && cleanPts.length > 2 && cleanPts[cleanPts.length - 1].distanceToSquared(cleanPts[0]) <= 1e-10) {
+      cleanPts.pop();
+    }
+    if (cleanPts.length < 2) return null;
+    let totalLen = 0;
+    for (let i = 0; i < cleanPts.length - 1; i++) totalLen += cleanPts[i].distanceTo(cleanPts[i + 1]);
+    if (closed) totalLen += cleanPts[cleanPts.length - 1].distanceTo(cleanPts[0]);
+    if (totalLen < 1e-5) return null;
+    addMeters(totalLen);
+    const curve = new THREE.CatmullRomCurve3(cleanPts, closed, 'catmullrom', 0.08);
+    const tubSegs = Math.max(8, Math.round(cleanPts.length * tubularMult));
     const core = new THREE.Mesh(new THREE.TubeGeometry(curve, tubSegs, radius, 6, closed), pair.core);
     const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, tubSegs, radius * haloMult, 6, closed), pair.glow);
     halo.userData.isGlow = true;
@@ -126,6 +142,10 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
         dummy.updateMatrix();
         imBind.setMatrixAt(idx, dummy.matrix);
       });
+      [imCer, imFoot, imBind].forEach((im) => {
+        im.frustumCulled = false;
+        im.instanceMatrix.needsUpdate = true;
+      });
       parent.add(imCer, imFoot, imBind);
     }
 
@@ -140,6 +160,8 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
         dummy.updateMatrix();
         imBolt.setMatrixAt(idx, dummy.matrix);
       });
+      imBolt.frustumCulled = false;
+      imBolt.instanceMatrix.needsUpdate = true;
       parent.add(imBolt);
     }
 
@@ -157,7 +179,10 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
         const n = it.normal.clone().normalize();
         let t = (it.tangent ? it.tangent.clone() : new THREE.Vector3(1, 0, 0));
         t.addScaledVector(n, -t.dot(n));
-        if (t.lengthSq() < 1e-6) t.set(1, 0, 0);
+        if (t.lengthSq() < 1e-6) {
+          t = Math.abs(n.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+          t.addScaledVector(n, -t.dot(n));
+        }
         t.normalize();
         const b = new THREE.Vector3().crossVectors(t, n).normalize();
         const q = new THREE.Quaternion().setFromUnitVectors(upY, n);
@@ -185,6 +210,10 @@ export function buildHardwareInstances(parent, insList, boltList, bootList, mats
         dummy.quaternion.setFromRotationMatrix(mJ);
         dummy.updateMatrix();
         imJump.setMatrixAt(idx, dummy.matrix);
+      });
+      [imBootL, imBootR, imDarkL, imDarkR, imJump].forEach((im) => {
+        im.frustumCulled = false;
+        im.instanceMatrix.needsUpdate = true;
       });
       parent.add(imBootL, imBootR, imDarkL, imDarkR, imJump);
     }
@@ -254,6 +283,10 @@ export function buildTubeBlockoutInstances(parent, segList, mats) {
       dummy.updateMatrix();
       imCollar.setMatrixAt(idx * 2 + s, dummy.matrix);
     }
+  });
+  [imSleeve, imCollar].forEach((im) => {
+    im.frustumCulled = false;
+    im.instanceMatrix.needsUpdate = true;
   });
   parent.add(imSleeve, imCollar);
 }

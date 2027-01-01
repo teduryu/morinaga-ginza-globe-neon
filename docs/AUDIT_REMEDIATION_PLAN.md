@@ -13,7 +13,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | PR | Scope | C | H | M | L | Total | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | **#25** | Web CRITICAL fixes & verification harness hardening | 3 | 6 | 3 | 0 | **12** | `VERIFIED (PR #25)` |
-| **#26** | Renderer, shaders, bloom, shadows & core geometry | 0 | 5 | 8 | 4 | **17** | `OPEN` |
+| **#26** | Renderer, shaders, bloom, shadows & core geometry | 0 | 5 | 8 | 4 | **17** | `VERIFIED (PR #26)` |
 | **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `OPEN` |
 | **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `OPEN` |
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `OPEN` |
@@ -45,23 +45,23 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T1-02` | HIGH | `src/core/geometry.js` | Set `frustumCulled = false` and `instanceMatrix.needsUpdate = true` on all 11 hardware `InstancedMesh`es | `OPEN` |
-| `T1-03` | HIGH | `src/core/renderer.js` | Require `OES_texture_half_float_linear` on WebGL1 before enabling HalfFloat `LinearFilter` | `OPEN` |
-| `T1-04` | HIGH | `src/core/renderer.js` | Clamp `rtScene.samples` to `gl.MAX_SAMPLES` and verify `FRAMEBUFFER_COMPLETE` with fallback | `OPEN` |
-| `T1-05` | HIGH | `src/core/renderer.js` | Eliminate double tone-mapping in LDR fallback (`isHDR === false`) | `OPEN` |
-| `T1-06` | HIGH | `src/core/renderer.js` | Keep LDR `day` bloom `uThreshold` within `[0, 1]` | `OPEN` |
-| `T1-07` | MEDIUM | `src/core/renderer.js` | Remove 4x discontinuity in `prefilter()` bright-pass knee | `OPEN` |
-| `T1-08` | MEDIUM | `src/core/renderer.js` | Remove tone-map/FXAA/vignette snap across `effBloom <= 0.01` | `OPEN` |
-| `T1-09` | MEDIUM | `src/core/renderer.js` | Run FXAA in post-tonemap LDR space instead of linear HDR | `OPEN` |
-| `T1-10` | MEDIUM | `src/core/renderer.js` | Fix 2.6x Gaussian blur stride on half-res target to satisfy Nyquist | `OPEN` |
-| `T1-11` | MEDIUM | `src/core/renderer.js` | Add dedicated `envMaps.rain` environment map | `OPEN` |
-| `T1-12` | MEDIUM | `src/core/renderer.js` | Expand `sunLight` shadow frustum `bottom` to cover far building corner & tune `normalBias` | `OPEN` |
-| `T1-13` | MEDIUM | `src/core/materials.js` | Prevent `applyWeathering(true)` from making `concretePier` overly glossy | `OPEN` |
-| `T1-14` | MEDIUM | `src/core/geometry.js` | Fix tangent fallback when normal is parallel to X-axis (`b=0`) | `OPEN` |
-| `T1-15` | LOW | `src/core/geometry.js` | Add zero-length guards in `basisFromNormal` and `addNeonTube` | `OPEN` |
-| `T1-16` | LOW | `src/core/renderer.js` | Dispose temporary `MeshBasicMaterial`s in `buildEnvMap` and expose `dispose()` | `OPEN` |
-| `T1-17` | LOW | `src/core/materials.js` | Remove unnecessary `transparent: true` on opaque clear-red neon when `opacity === 1.0` | `OPEN` |
-| `T1-18` | LOW | `src/core/materials.js` | Decouple DOM button query from `materials.js` | `OPEN` |
+| `T1-02` | HIGH | `src/core/geometry.js` | Set `frustumCulled = false` and `instanceMatrix.needsUpdate = true` on all 11 hardware `InstancedMesh`es | `VERIFIED (PR #26)` |
+| `T1-03` | HIGH | `src/core/renderer.js` | Require `OES_texture_half_float_linear` on WebGL1 before enabling HalfFloat `LinearFilter` | `VERIFIED (PR #26)` |
+| `T1-04` | HIGH | `src/core/renderer.js` | Clamp `rtScene.samples` to `gl.MAX_SAMPLES` and verify `FRAMEBUFFER_COMPLETE` with fallback | `VERIFIED (PR #26)` |
+| `T1-05` | HIGH | `src/core/renderer.js` | Eliminate double tone-mapping in LDR fallback (`isHDR === false`) | `VERIFIED (PR #26)` |
+| `T1-06` | HIGH | `src/core/renderer.js` | Keep LDR `day` bloom `uThreshold` within `[0, 1]` | `VERIFIED (PR #26)` |
+| `T1-07` | MEDIUM | `src/core/renderer.js` | Remove 4x discontinuity in `prefilter()` bright-pass knee | `VERIFIED (PR #26)` |
+| `T1-08` | MEDIUM | `src/core/renderer.js` | Remove tone-map/FXAA/vignette snap across `effBloom <= 0.01` | `VERIFIED (PR #26)` |
+| `T1-09` | MEDIUM | `src/core/renderer.js` | Run FXAA in post-tonemap LDR space instead of linear HDR | `VERIFIED (PR #26)` |
+| `T1-10` | MEDIUM | `src/core/renderer.js` | Fix 2.6x Gaussian blur stride on half-res target to satisfy Nyquist | `VERIFIED (PR #26)` |
+| `T1-11` | MEDIUM | `src/core/renderer.js` | Add dedicated `envMaps.rain` environment map | `VERIFIED (PR #26)` |
+| `T1-12` | MEDIUM | `src/core/renderer.js` | Expand `sunLight` shadow frustum `bottom` to cover far building corner & tune `normalBias` | `VERIFIED (PR #26)` |
+| `T1-13` | MEDIUM | `src/core/materials.js` | Prevent `applyWeathering(true)` from making `concretePier` overly glossy | `VERIFIED (PR #26)` |
+| `T1-14` | MEDIUM | `src/core/geometry.js` | Fix tangent fallback when normal is parallel to X-axis (`b=0`) | `VERIFIED (PR #26)` |
+| `T1-15` | LOW | `src/core/geometry.js` | Add zero-length guards in `basisFromNormal` and `addNeonTube` | `VERIFIED (PR #26)` |
+| `T1-16` | LOW | `src/core/renderer.js` | Dispose temporary `MeshBasicMaterial`s in `buildEnvMap` and expose `dispose()` | `VERIFIED (PR #26)` |
+| `T1-17` | LOW | `src/core/materials.js` | Remove unnecessary `transparent: true` on opaque clear-red neon when `opacity === 1.0` | `VERIFIED (PR #26)` |
+| `T1-18` | LOW | `src/core/materials.js` | Decouple DOM button query from `materials.js` | `VERIFIED (PR #26)` |
 
 ### PR #27 — 1953 & 1960s Globe, Lettering & Hardware Clearances (9 items)
 

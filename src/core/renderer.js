@@ -54,10 +54,14 @@ export function createRenderPipeline() {
       s3.rotation.y = Math.PI / 2;
       es.add(s3);
       const tex = pmrem.fromScene(es, 0.045).texture;
-      dome.geometry.dispose(); floor.geometry.dispose(); stripGeo.dispose();
+      dome.geometry.dispose(); dome.material.dispose();
+      floor.geometry.dispose(); floor.material.dispose();
+      stripGeo.dispose();
+      s1.material.dispose(); s2.material.dispose(); s3.material.dispose();
       return tex;
     }
     envMaps.night = buildEnvMap(0x0b132b, 0x060912, 0x264b8a, 0x7c3f1c, 0x1d6b58);
+    envMaps.rain  = buildEnvMap(0x070c1c, 0x0c1428, 0x3b6cb8, 0xc85838, 0x227868);
     envMaps.dusk  = buildEnvMap(0x2d2148, 0x141022, 0xff9a5c, 0x5c7cfa, 0xc06c84);
     envMaps.day   = buildEnvMap(0xdce9f7, 0x7c8a99, 0xffffff, 0xfff3d6, 0xb8d4f5);
     pmrem.dispose();
@@ -79,9 +83,9 @@ export function createRenderPipeline() {
   sunLight.shadow.camera.left = -26;
   sunLight.shadow.camera.right = 26;
   sunLight.shadow.camera.top = 28;
-  sunLight.shadow.camera.bottom = -32;
-  sunLight.shadow.bias = -0.0006;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.camera.bottom = -38;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.02;
   scene.add(sunLight);
   const rimLight = new THREE.DirectionalLight(0x4f7cff, 0.35);
   rimLight.position.set(-20, 12, -16);
@@ -212,23 +216,61 @@ export function createRenderPipeline() {
       const gl = renderer.getContext();
       const canHalfFloat = renderer.capabilities.isWebGL2
         ? (!!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'))
-        : !!(gl.getExtension('OES_texture_half_float') && gl.getExtension('EXT_color_buffer_half_float'));
+        : !!(
+            gl.getExtension('OES_texture_half_float') &&
+            gl.getExtension('OES_texture_half_float_linear') &&
+            gl.getExtension('EXT_color_buffer_half_float')
+          );
       isHDR = canHalfFloat;
-      const rtOpts = {
+
+      const checkRtComplete = (rt) => {
+        renderer.setRenderTarget(rt);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        renderer.setRenderTarget(null);
+        return status === gl.FRAMEBUFFER_COMPLETE;
+      };
+
+      const makeRtOpts = (hdr) => ({
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
-        type: isHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
         stencilBuffer: false,
-      };
-      if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
+      });
+
+      let rtOpts = makeRtOpts(isHDR);
+      const maxSamples = renderer.capabilities.isWebGL2 ? (gl.getParameter(gl.MAX_SAMPLES) || 0) : 0;
+      const msaaSamples = Math.min(4, maxSamples);
+
+      if (msaaSamples >= 2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
         rtScene = new THREE.WebGLMultisampleRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
-        rtScene.samples = 4;
-        hasMSAA = true;
+        rtScene.samples = msaaSamples;
+        if (checkRtComplete(rtScene)) {
+          hasMSAA = true;
+        } else {
+          rtScene.dispose();
+          rtScene = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
+          hasMSAA = false;
+        }
       } else {
         rtScene = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
         hasMSAA = false;
       }
+
+      if (!checkRtComplete(rtScene) && isHDR) {
+        rtScene.dispose();
+        isHDR = false;
+        rtOpts = makeRtOpts(false);
+        rtScene = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true });
+        hasMSAA = false;
+      }
+      if (!checkRtComplete(rtScene)) {
+        rtScene.dispose();
+        rtScene = null;
+        bloomReady = false;
+        return;
+      }
+
       rtBright = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
       rtBlurA  = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
       rtBlurB  = new THREE.WebGLRenderTarget(bw, bh, { ...rtOpts, depthBuffer: false });
@@ -258,10 +300,11 @@ export function createRenderPipeline() {
 
           vec3 prefilter(vec3 c) {
             float lum = max(max(c.r, c.g), c.b);
-            float soft = clamp((lum - uThreshold + uKnee) / (2.0 * uKnee), 0.0, 1.0);
-            soft = soft * soft;
-            float contrib = max(soft, step(uThreshold, lum));
-            return c * contrib * smoothstep(uThreshold * 0.72, uThreshold + 0.35, lum);
+            float knee = max(uKnee, 1e-4);
+            float rq = clamp(lum - uThreshold + knee, 0.0, 2.0 * knee);
+            rq = (rq * rq) / (4.0 * knee);
+            float contrib = max(rq, lum - uThreshold) / max(lum, 1e-4);
+            return c * contrib;
           }
 
           float karisWeight(vec3 c) {
@@ -358,12 +401,20 @@ export function createRenderPipeline() {
             return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
           }
           float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+          vec3 mapSample(vec2 uv) {
+            vec3 sc = texture2D(tScene, uv).rgb;
+            if (uIsHDR > 0.5) {
+              return acesFilm(max(sc, vec3(0.0)) * uExposure);
+            }
+            return clamp(sc, 0.0, 1.0);
+          }
           void main() {
-            vec3 rgbM  = texture2D(tScene, vUv).rgb;
-            vec3 rgbNW = texture2D(tScene, vUv + vec2(-1.0, -1.0) * uTexel).rgb;
-            vec3 rgbNE = texture2D(tScene, vUv + vec2( 1.0, -1.0) * uTexel).rgb;
-            vec3 rgbSW = texture2D(tScene, vUv + vec2(-1.0,  1.0) * uTexel).rgb;
-            vec3 rgbSE = texture2D(tScene, vUv + vec2( 1.0,  1.0) * uTexel).rgb;
+            // Run FXAA in post-tonemap perceptual LDR space (T1-09)
+            vec3 rgbM  = mapSample(vUv);
+            vec3 rgbNW = mapSample(vUv + vec2(-1.0, -1.0) * uTexel);
+            vec3 rgbNE = mapSample(vUv + vec2( 1.0, -1.0) * uTexel);
+            vec3 rgbSW = mapSample(vUv + vec2(-1.0,  1.0) * uTexel);
+            vec3 rgbSE = mapSample(vUv + vec2( 1.0,  1.0) * uTexel);
             float lM = luma(rgbM), lNW = luma(rgbNW), lNE = luma(rgbNE), lSW = luma(rgbSW), lSE = luma(rgbSE);
             float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
             float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
@@ -374,22 +425,26 @@ export function createRenderPipeline() {
               float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
               float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
               dir = clamp(dir * rcpDirMin, vec2(-2.0), vec2(2.0)) * uTexel;
-              vec3 rgbA = 0.5 * (texture2D(tScene, vUv + dir * (1.0/3.0 - 0.5)).rgb + texture2D(tScene, vUv + dir * (2.0/3.0 - 0.5)).rgb);
-              vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tScene, vUv + dir * -0.5).rgb + texture2D(tScene, vUv + dir * 0.5).rgb);
+              vec3 rgbA = 0.5 * (mapSample(vUv + dir * (1.0/3.0 - 0.5)) + mapSample(vUv + dir * (2.0/3.0 - 0.5)));
+              vec3 rgbB = rgbA * 0.5 + 0.25 * (mapSample(vUv + dir * -0.5) + mapSample(vUv + dir * 0.5));
               float lB = luma(rgbB);
               vec3 fxaaCol = (lB < lMin || lB > lMax) ? rgbA : rgbB;
               base = mix(rgbM, fxaaCol, uFxaaMix);
             }
-            vec3 bloom = texture2D(tBloom, vUv).rgb;
-            vec3 col = base + bloom * uStrength;
+            vec3 bloom = texture2D(tBloom, vUv).rgb * uStrength;
+            vec3 col;
+            if (uIsHDR > 0.5) {
+              // Tone-map bloom addition cleanly without double-mapping base
+              vec3 mappedBloom = acesFilm(max(bloom, vec3(0.0)) * uExposure);
+              col = vec3(1.0) - (vec3(1.0) - base) * (vec3(1.0) - mappedBloom);
+            } else {
+              // LDR fallback: base is already ACES-tonemapped in pass 1 (no double tone-map, T1-05)
+              vec3 softBloom = bloom / (vec3(1.0) + bloom * 0.5);
+              col = clamp(base + softBloom, 0.0, 1.0);
+            }
             vec2 d = vUv - 0.5;
             float vig = 1.0 - uVignette * dot(d, d) * 1.45;
             col *= clamp(vig, 0.72, 1.0);
-            if (uIsHDR > 0.5) {
-              col = acesFilm(max(col, vec3(0.0)) * uExposure);
-            } else {
-              col = col / (vec3(1.0) + max(col - vec3(0.92), vec3(0.0)) * 0.35);
-            }
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -426,7 +481,7 @@ export function createRenderPipeline() {
   function renderFrame() {
     const envBloomMult = envMode === 'day' ? 0.14 : (envMode === 'dusk' ? 0.78 : 1.0);
     const effBloom = bloomStrength * envBloomMult;
-    if (!bloomReady || effBloom <= 0.01) {
+    if (!bloomReady) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
@@ -440,44 +495,47 @@ export function createRenderPipeline() {
     renderer.setRenderTarget(rtScene);
     renderer.render(scene, camera);
     renderer.toneMapping = prevTM;
-    // 2. Anti-firefly 13-tap Karis-averaged bright pass -> rtBright
-    matBright.uniforms.tDiffuse.value = rtScene.texture;
-    if (isHDR) {
-      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.25 : (envMode === 'dusk' ? 1.05 : (envMode === 'rain' ? 0.94 : 1.0));
-      matBright.uniforms.uKnee.value = envMode === 'rain' ? 0.25 : 0.22;
-    } else {
-      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : (envMode === 'rain' ? 0.86 : 0.90));
-      matBright.uniforms.uKnee.value = 0.14;
+    const doBloom = effBloom > 0.001;
+    if (doBloom) {
+      // 2. Anti-firefly 13-tap Karis-averaged bright pass -> rtBright
+      matBright.uniforms.tDiffuse.value = rtScene.texture;
+      if (isHDR) {
+        matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.25 : (envMode === 'dusk' ? 1.05 : (envMode === 'rain' ? 0.94 : 1.0));
+        matBright.uniforms.uKnee.value = envMode === 'rain' ? 0.25 : 0.22;
+      } else {
+        matBright.uniforms.uThreshold.value = envMode === 'day' ? 0.94 : (envMode === 'dusk' ? 0.90 : (envMode === 'rain' ? 0.84 : 0.88));
+        matBright.uniforms.uKnee.value = 0.12;
+      }
+      quadMesh.material = matBright;
+      renderer.setRenderTarget(rtBright);
+      renderer.render(postScene, postCam);
+      // 3. Separable Gaussian blur (2 passes: tight core + Nyquist-safe wide halation, T1-10)
+      quadMesh.material = matBlur;
+      matBlur.uniforms.tDiffuse.value = rtBright.texture;
+      matBlur.uniforms.uDirection.value.set(1.0 / bw, 0.0);
+      renderer.setRenderTarget(rtBlurA);
+      renderer.render(postScene, postCam);
+
+      matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
+      matBlur.uniforms.uDirection.value.set(0.0, 1.0 / bh);
+      renderer.setRenderTarget(rtBlurB);
+      renderer.render(postScene, postCam);
+
+      matBlur.uniforms.tDiffuse.value = rtBlurB.texture;
+      matBlur.uniforms.uDirection.value.set(1.6 / bw, 0.0);
+      renderer.setRenderTarget(rtBlurA);
+      renderer.render(postScene, postCam);
+
+      matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
+      matBlur.uniforms.uDirection.value.set(0.0, 1.6 / bh);
+      renderer.setRenderTarget(rtBlurB);
+      renderer.render(postScene, postCam);
     }
-    quadMesh.material = matBright;
-    renderer.setRenderTarget(rtBright);
-    renderer.render(postScene, postCam);
-    // 3. Separable Gaussian blur (2 passes: tight core + wide halation)
-    quadMesh.material = matBlur;
-    matBlur.uniforms.tDiffuse.value = rtBright.texture;
-    matBlur.uniforms.uDirection.value.set(1.35 / bw, 0.0);
-    renderer.setRenderTarget(rtBlurA);
-    renderer.render(postScene, postCam);
 
-    matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
-    matBlur.uniforms.uDirection.value.set(0.0, 1.35 / bh);
-    renderer.setRenderTarget(rtBlurB);
-    renderer.render(postScene, postCam);
-
-    matBlur.uniforms.tDiffuse.value = rtBlurB.texture;
-    matBlur.uniforms.uDirection.value.set(2.6 / bw, 0.0);
-    renderer.setRenderTarget(rtBlurA);
-    renderer.render(postScene, postCam);
-
-    matBlur.uniforms.tDiffuse.value = rtBlurA.texture;
-    matBlur.uniforms.uDirection.value.set(0.0, 2.6 / bh);
-    renderer.setRenderTarget(rtBlurB);
-    renderer.render(postScene, postCam);
-
-    // 4. Composite -> screen
+    // 4. Composite -> screen (runs continuously even when effBloom == 0, T1-08)
     matComposite.uniforms.tScene.value = rtScene.texture;
     matComposite.uniforms.tBloom.value = rtBlurB.texture;
-    matComposite.uniforms.uStrength.value = isHDR ? (effBloom * 0.62) : effBloom;
+    matComposite.uniforms.uStrength.value = doBloom ? (isHDR ? (effBloom * 0.62) : effBloom) : 0.0;
     matComposite.uniforms.uVignette.value = envMode === 'day' ? 0.0 : (envMode === 'dusk' ? 0.14 : (envMode === 'rain' ? 0.26 : 0.22));
     matComposite.uniforms.uExposure.value = renderer.toneMappingExposure;
     quadMesh.material = matComposite;
@@ -506,5 +564,16 @@ export function createRenderPipeline() {
     getEnvMode: () => envMode,
     setEnvMode: (m) => { envMode = m; updateSkyPalette(m); },
     isHDR: () => isHDR,
+    dispose() {
+      [rtScene, rtBright, rtBlurA, rtBlurB].forEach((rt) => { if (rt) rt.dispose(); });
+      [matBright, matBlur, matComposite].forEach((m) => { if (m) m.dispose(); });
+      if (quadMesh && quadMesh.geometry) quadMesh.geometry.dispose();
+      if (skyDome) {
+        if (skyDome.geometry) skyDome.geometry.dispose();
+        if (skyDome.material) skyDome.material.dispose();
+      }
+      Object.values(envMaps).forEach((tex) => { if (tex && tex.dispose) tex.dispose(); });
+      renderer.dispose();
+    },
   };
 }
