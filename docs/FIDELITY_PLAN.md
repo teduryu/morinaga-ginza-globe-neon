@@ -22,9 +22,9 @@
 | **M-01** | Phase 0 | PR #10 | `VERIFIED` | Fidelity Ledger (`docs/FIDELITY_PLAN.md`) と `docs/ADR/` 枠の整備 | `docs/FIDELITY_PLAN.md`, `docs/ADR/*` | 全28項目とADR-001〜003のドラフトがリポジトリに存在する |
 | **M-02** | Phase 0 | PR #10 | `VERIFIED` | ゼロ依存の定点自動検証ハーネス (`scripts/verify_viewer.mjs`) 構築 | `scripts/verify_viewer.mjs`, `.gitignore` | Headless Chromiumで1953/1960s・昼/夜・LOD境界を検証しエラー0件で完走 |
 | **M-03** | Phase 0 | PR #10 | `VERIFIED` | `CAMERA_PRESETS` 11種のUI露出、`?preset=` 対応、README/HTML記述の整合化 | `index.html`, `src/controls/camera.js`, `src/main.js`, `README.md` | 全11プリセットがUIとURLから動作し、READMEのクエリ・秒数・星個数が実装と一致 |
-| **M-04** | Phase 0 | PR #11 | `VERIFIED` | `truss.js` のガセットプレート1.5周重複バグ（48枚・192リベット重複）修正 | `src/builders/truss.js` | 全36経線（10°ピッチ）に重複なく1対1でガセットとリベットが配置される |
-| **M-05** | Phase 0 | PR #11 | `VERIFIED` | 1953年用ガセット・リベット・外周回転梯子の年代分離（1960年代貫通解消） | `src/builders/truss.js`, `src/main.js` | 1960年代版プリーツ球体表面に1953年用ガセット・リベット・回転梯子が貫通しない |
-| **M-06** | Phase 0 | PR #11 | `VERIFIED` | 未使用コード・誤引数名・古いコメントの整理 (`rimRed`, `'★'`, `merPalette`, `accentIntensity`) | `src/builders/globe.js`, `lettering.js`, `truss.js`, `core/renderer.js`, `controls/flasher.js`, `main.js` | デッドコードが除去され、1953/1960s双方の動作と検証スクリプトに影響がない |
+| **M-04** | Phase 0 | PR #12 | `VERIFIED` | `truss.js` のガセットプレート1.5周重複バグ（48枚・192リベット重複）修正 | `src/builders/truss.js` | 全36経線（10°ピッチ）に重複なく1対1でガセットとリベットが配置される |
+| **M-05** | Phase 0 | PR #12 | `VERIFIED` | 1953年用ガセット・リベット・外周回転梯子の年代分離（1960年代貫通解消） | `src/builders/truss.js`, `src/main.js` | 1960年代版プリーツ球体表面に1953年用ガセット・リベット・回転梯子が貫通しない |
+| **M-06** | Phase 0 | PR #12 | `VERIFIED` | 未使用コード・誤引数名・古いコメントの整理 (`rimRed`, `'★'`, `merPalette`, `accentIntensity`) | `src/builders/globe.js`, `lettering.js`, `truss.js`, `core/renderer.js`, `controls/flasher.js`, `main.js` | デッドコードが除去され、1953/1960s双方の動作と検証スクリプトに影響がない |
 | **M-07** | Phase 2 | PR #14 | `VERIFIED` | `rtScene`/`rtBright`/`rtBlurA/B` の `HalfFloatType` HDR化と正規ACESトーンマッピング | `src/core/renderer.js` | `emissiveIntensity > 1.0` がクランプされずブルーム抽出され、非対応GPUでは自動フォールバック |
 | **M-08** | Phase 2 | PR #14 | `VERIFIED` | 単色背景から水平線光害グラデーション＋大気散乱スカイドームへの刷新 | `src/core/renderer.js` | 夜景・夕景・昼間の3モードで自然な空のグラデーションが描画される |
 | **M-09** | Phase 2 | PR #15 | `VERIFIED` | ネオン管の視線角フレネル光学シェーダー（白飛び芯→彩度壁）と消灯clearcoatガラス表現 | `src/core/materials.js`, `src/core/geometry.js` | 点灯時は白芯＋色壁、消灯時はクリア/蛍光体ガラスの光沢差が近接で確認できる |

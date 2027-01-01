@@ -1,7 +1,7 @@
 /**
  * Historical & geometric constants for the Ginza Morinaga Globe Neon
  * (1953 Original by Misao Yokoyama & 1960s-1983 Remodeled Version by Nitto Kokoku Kogyo)
- * and the 8-story Ginza Fujikoshi Building (Ginza 5-5-4, Tokyo).
+ * and the Ginza Fujikoshi Building (1953 original 8-story / 1960-61 rebuilt 9-story SRC, Ginza 5-5-4, Tokyo).
  */
 
 // ADR-001 (ACCEPTED): 1954 IEEJ primary paper (坂上達夫 p.993) + Apr 20, 1953 archival photo
