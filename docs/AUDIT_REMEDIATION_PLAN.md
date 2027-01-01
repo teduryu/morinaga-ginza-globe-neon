@@ -15,7 +15,7 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 | **#25** | Web CRITICAL fixes & verification harness hardening | 3 | 6 | 3 | 0 | **12** | `VERIFIED (PR #25)` |
 | **#26** | Renderer, shaders, bloom, shadows & core geometry | 0 | 5 | 8 | 4 | **17** | `VERIFIED (PR #26)` |
 | **#27** | 1953 & 1960s globe, lettering & hardware clearances | 0 | 2 | 3 | 4 | **9** | `VERIFIED (PR #27)` |
-| **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `OPEN` |
+| **#28** | Truss, mechanics, maintenance, building & streetscape | 0 | 4 | 5 | 7 | **16** | `VERIFIED (PR #28)` |
 | **#29** | Flasher physics, camera input & HUD/UI polish | 0 | 0 | 5 | 8 | **13** | `OPEN` |
 | **#30** | GLB geometry, normals, gear mesh & animation fixes | 1 | 4 | 3 | 0 | **8** | `OPEN` |
 | **#31** | GLB texture, building & mechanical Web parity | 0 | 4 | 0 | 0 | **4** | `OPEN` |
@@ -81,22 +81,22 @@ Total deduplicated findings: **86 items** (CRITICAL 4 / HIGH 27 / MEDIUM 28 / LO
 
 | ID | Sev | Target File(s) | Summary | Status |
 | --- | --- | --- | --- | --- |
-| `T3-01` | HIGH | `src/builders/truss.js` | Clear rotating ring-gear spokes from stationary `gearBox` and brass vertical shaft | `OPEN` |
-| `T3-02` | HIGH | `src/builders/truss.js` | Clear `pinBox` from `gearOuterGuard` and rotating ring-gear teeth when `lyr-covers` is ON | `OPEN` |
-| `T3-03` | HIGH | `src/builders/truss.js` | Clear 8 rotating upper radial spokes from stationary `srDrum`/`srRoof` | `OPEN` |
-| `T3-04` | HIGH | `src/builders/truss.js` | Reroute/clear north-polar caged vertical ladder from solid disk, slip-ring & `srRoof` | `OPEN` |
-| `T3-05` | MEDIUM | `src/builders/truss.js` | Clear Pier 4 concrete plinth pad from flasher shack corner | `OPEN` |
-| `T3-06` | MEDIUM | `src/builders/truss.js` | Add porcelain pass-through bushings where HV leads cross steel mounting disk | `OPEN` |
-| `T3-07` | MEDIUM | `src/builders/truss.js` | Add Zone D transformer brackets (18 units) and sync conduit ring height | `OPEN` |
-| `T3-08` | MEDIUM | `src/builders/truss.js` | Seat 64 Zone A transformers flush onto rack bars (close `1.55 cm` gap) | `OPEN` |
-| `T3-09` | MEDIUM | `src/builders/truss.js` | Add weatherhead termination on overhead power bridge at shack eave | `OPEN` |
-| `T3-10` | LOW | `src/builders/truss.js` | Ensure `gearTopHood` respects `lyr-wire` toggle | `OPEN` |
-| `T3-11` | LOW | `src/builders/truss.js` | Break lightning down-conductor across braided expansion joints | `OPEN` |
-| `T3-12` | LOW | `src/builders/building.js` | Add top neon arch to 1960s corner sign | `OPEN` |
-| `T3-13` | LOW | `src/builders/building.js` | Resolve minor 1F marquee-to-spandrel overlap | `OPEN` |
-| `T3-14` | LOW | `src/builders/truss.js` | Sync stale `r_min=8.49m` comment to actual `8.35 m` | `OPEN` |
-| `T3-15` | LOW | `src/builders/building.js` | Expand rain particle volume to cover `bldg` camera (`radius=56`) | `OPEN` |
-| `T3-16` | LOW | `src/builders/building.js` | Offset sidewalk underside from `roadMesh` (`-27.62`) to prevent Z-fighting | `OPEN` |
+| `T3-01` | HIGH | `src/builders/truss.js` | Clear rotating ring-gear spokes from stationary `gearBox` and brass vertical shaft | `VERIFIED (PR #28)` |
+| `T3-02` | HIGH | `src/builders/truss.js` | Clear `pinBox` from `gearOuterGuard` and rotating ring-gear teeth when `lyr-covers` is ON | `VERIFIED (PR #28)` |
+| `T3-03` | HIGH | `src/builders/truss.js` | Clear 8 rotating upper radial spokes from stationary `srDrum`/`srRoof` | `VERIFIED (PR #28)` |
+| `T3-04` | HIGH | `src/builders/truss.js` | Reroute/clear north-polar caged vertical ladder from solid disk, slip-ring & `srRoof` | `VERIFIED (PR #28)` |
+| `T3-05` | MEDIUM | `src/builders/truss.js` | Clear Pier 4 concrete plinth pad from flasher shack corner | `VERIFIED (PR #28)` |
+| `T3-06` | MEDIUM | `src/builders/truss.js` | Add porcelain pass-through bushings where HV leads cross steel mounting disk | `VERIFIED (PR #28)` |
+| `T3-07` | MEDIUM | `src/builders/truss.js` | Add Zone D transformer brackets (18 units) and sync conduit ring height | `VERIFIED (PR #28)` |
+| `T3-08` | MEDIUM | `src/builders/truss.js` | Seat 64 Zone A transformers flush onto rack bars (close `1.55 cm` gap) | `VERIFIED (PR #28)` |
+| `T3-09` | MEDIUM | `src/builders/truss.js` | Add weatherhead termination on overhead power bridge at shack eave | `VERIFIED (PR #28)` |
+| `T3-10` | LOW | `src/builders/truss.js` | Ensure `gearTopHood` respects `lyr-wire` toggle | `VERIFIED (PR #28)` |
+| `T3-11` | LOW | `src/builders/truss.js` | Break lightning down-conductor across braided expansion joints | `VERIFIED (PR #28)` |
+| `T3-12` | LOW | `src/builders/building.js` | Add top neon arch to 1960s corner sign | `VERIFIED (PR #28)` |
+| `T3-13` | LOW | `src/builders/building.js` | Resolve minor 1F marquee-to-spandrel overlap | `VERIFIED (PR #28)` |
+| `T3-14` | LOW | `src/builders/building.js` | Sync stale `r_min=8.49m` comment to actual `8.35 m` | `VERIFIED (PR #28)` |
+| `T3-15` | LOW | `src/builders/building.js` | Expand rain particle volume to cover `bldg` camera (`radius=56`) | `VERIFIED (PR #28)` |
+| `T3-16` | LOW | `src/builders/building.js` | Offset sidewalk underside from `roadMesh` (`-27.62`) to prevent Z-fighting | `VERIFIED (PR #28)` |
 
 ### PR #29 — Flasher Physics, Camera Input & HUD/UI Polish (13 items)
 
