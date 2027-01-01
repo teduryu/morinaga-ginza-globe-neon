@@ -128,8 +128,61 @@ export function buildFujikoshiBuilding(ctx) {
   const bldgStoneMat = new THREE.MeshStandardMaterial({
     color: 0x3b4048, roughness: 0.86, metalness: 0.06, envMapIntensity: 0.22
   });
+  // M-26: Procedural waterproof roof slab texture (防水目地・雨染み・煤汚れ・サビ垂れ)
+  const roofCan = document.createElement('canvas');
+  roofCan.width = 512; roofCan.height = 512;
+  const rctx = roofCan.getContext('2d');
+  rctx.fillStyle = '#5c6066';
+  rctx.fillRect(0, 0, 512, 512);
+  // Subtle concrete/asphalt aggregate variation
+  for (let i = 0; i < 600; i++) {
+    const rx = (i * 97) % 512;
+    const ry = (i * 151) % 512;
+    const v = 82 + (i % 24);
+    rctx.fillStyle = `rgba(${v},${v + 2},${v + 5},0.16)`;
+    rctx.fillRect(rx, ry, 10 + (i % 18), 8 + (i % 14));
+  }
+  // Waterproof expansion joint grid (防水目地)
+  rctx.strokeStyle = 'rgba(26,28,32,0.55)';
+  rctx.lineWidth = 3;
+  for (let g = 0; g <= 512; g += 64) {
+    rctx.beginPath(); rctx.moveTo(g, 0); rctx.lineTo(g, 512); rctx.stroke();
+    rctx.beginPath(); rctx.moveTo(0, g); rctx.lineTo(512, g); rctx.stroke();
+  }
+  // Soot & rust-streak stains near drainage/parapet margins
+  for (let i = 0; i < 12; i++) {
+    const sx = 32 + ((i * 89) % 448);
+    const sy = 32 + ((i * 137) % 448);
+    const rg = rctx.createRadialGradient(sx, sy, 4, sx, sy, 36 + (i % 22));
+    rg.addColorStop(0.0, i % 3 === 0 ? 'rgba(92,58,38,0.22)' : 'rgba(32,36,42,0.24)');
+    rg.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+    rctx.fillStyle = rg;
+    rctx.fillRect(sx - 60, sy - 60, 120, 120);
+  }
+  const roofTex = new THREE.CanvasTexture(roofCan);
+  roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
+  roofTex.repeat.set(3, 3);
+  roofTex.generateMipmaps = true;
+  roofTex.minFilter = THREE.LinearMipmapLinearFilter;
+  roofTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
   const bldgRoofMat = new THREE.MeshStandardMaterial({
-    color: 0x585c62, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.12
+    map: roofTex, color: 0xffffff, roughness: 0.90, metalness: 0.04, envMapIntensity: 0.16
+  });
+  const bldgWhiteSpandrelMat = new THREE.MeshStandardMaterial({
+    map: tileTex, color: 0xeeebe2, roughness: 0.72, metalness: 0.04, envMapIntensity: 0.22
+  });
+  const bldgMullionAlumMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa3ad, roughness: 0.36, metalness: 0.74, envMapIntensity: 0.55
+  });
+  const bldgDuctMat = new THREE.MeshStandardMaterial({
+    color: 0x8d969f, roughness: 0.44, metalness: 0.70, envMapIntensity: 0.45
+  });
+  const bldgTankMat = new THREE.MeshStandardMaterial({
+    color: 0xc8ccd0, roughness: 0.58, metalness: 0.18, envMapIntensity: 0.26
+  });
+  const bldgRustMat = new THREE.MeshStandardMaterial({
+    color: 0x5d3926, roughness: 0.88, metalness: 0.22, envMapIntensity: 0.14
   });
   const bldgSpandrelMat = new THREE.MeshStandardMaterial({
     color: 0x1a1f27, roughness: 0.42, metalness: 0.18, envMapIntensity: 0.35
@@ -177,20 +230,25 @@ export function buildFujikoshiBuilding(ctx) {
   });
 
   let gBldgFineSash;
+  const gBldgShared = new THREE.Group();
+  const gBldg1953 = new THREE.Group();
+  const gBldg1960s = new THREE.Group();
+  gBuilding.add(gBldgShared, gBldg1953, gBldg1960s);
+
   (function buildFujikoshiBuilding() {
     const BX = 2.0, BZ = -2.0;
     const BLDG_W = 18.0, BLDG_D = 17.6, BLDG_H = 27.6;
 
     gBldgFineSash = new THREE.Group();
-    gBuilding.add(gBldgFineSash);
+    gBldg1953.add(gBldgFineSash);
 
-    function addBBox(w, h, d, x, y, z, mat, parentGrp = gBuilding) {
+    function addBBox(w, h, d, x, y, z, mat, parentGrp = gBldg1953) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       parentGrp.add(m);
       return m;
     }
-    function addBCyl(p0, p1, r, mat, segs = 6) {
+    function addBCyl(p0, p1, r, mat, segs = 6, parentGrp = gBldg1953) {
       const v0 = new THREE.Vector3(p0[0], p0[1], p0[2]);
       const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
       const dir = new THREE.Vector3().subVectors(v1, v0);
@@ -199,21 +257,21 @@ export function buildFujikoshiBuilding(ctx) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs), mat);
       m.position.copy(v0).addScaledVector(dir, 0.5);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      gBuilding.add(m);
+      parentGrp.add(m);
       return m;
     }
 
     // Core mass stops at y = -0.10 so roof slab (y = -0.10..-0.005) has zero coplanarity
     addBBox(BLDG_W, BLDG_H - 0.10, BLDG_D, BX, -13.85, BZ, bldgWallMat);
-    addBBox(BLDG_W - 0.72, 0.095, BLDG_D - 0.72, BX, -0.052, BZ, bldgRoofMat);
+    addBBox(BLDG_W - 0.72, 0.095, BLDG_D - 0.72, BX, -0.052, BZ, bldgRoofMat, gBldgShared);
     addBBox(BLDG_W + 0.16, 3.60, BLDG_D + 0.16, BX, -25.80, BZ, bldgStoneMat);
-    addBBox(30.0, 0.50, 28.0, BX, -BLDG_H - 0.25, BZ, bldgWalkMat);
+    addBBox(30.0, 0.50, 28.0, BX, -BLDG_H - 0.25, BZ, bldgWalkMat, gBldgShared);
 
     // 1F bright white marble fascia band (y = -24.0..-22.65, zero overlap with stone plinth)
     const fasMats = [bldgFasciaMat, bldgFasciaPlainMat, bldgFasciaPlainMat, bldgFasciaPlainMat, bldgFasciaMat, bldgFasciaPlainMat];
     const fasMesh = new THREE.Mesh(new THREE.BoxGeometry(BLDG_W + 0.28, 1.35, BLDG_D + 0.28), fasMats);
     fasMesh.position.set(BX, -23.325, BZ);
-    gBuilding.add(fasMesh);
+    gBldg1953.add(fasMesh);
 
     // Non-overlapping parapet walls (y = 0..1.10) + coping (y = 1.10..1.24) + drip cornice (y = -0.30..-0.14)
     const parT = 0.36;
@@ -230,7 +288,7 @@ export function buildFujikoshiBuilding(ctx) {
     [1.46, 1.76, 2.06].forEach(yrH => {
       for (let ci = 0; ci < 4; ci++) {
         const c0 = perim[ci], c1 = perim[(ci + 1) % 4];
-        addBCyl([c0[0], yrH, c0[1]], [c1[0], yrH, c1[1]], 0.032, bldgSteelMat, 6);
+        addBCyl([c0[0], yrH, c0[1]], [c1[0], yrH, c1[1]], 0.032, bldgSteelMat, 6, gBldgShared);
       }
     });
     for (let ci = 0; ci < 4; ci++) {
@@ -239,7 +297,7 @@ export function buildFujikoshiBuilding(ctx) {
         const u = k / 10;
         const px = c0[0] * (1 - u) + c1[0] * u;
         const pz = c0[1] * (1 - u) + c1[1] * u;
-        addBCyl([px, 1.24, pz], [px, 2.08, pz], 0.032, bldgSteelMat, 6);
+        addBCyl([px, 1.24, pz], [px, 2.08, pz], 0.032, bldgSteelMat, 6, gBldgShared);
       }
     }
 
@@ -349,11 +407,11 @@ export function buildFujikoshiBuilding(ctx) {
     const signMats = [bldgSignFaceMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat, bldgSignBodyMat];
     const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 23.6, 1.56), signMats);
     signBox.position.set(sxSign, -10.45, szSign);
-    gBuilding.add(signBox);
+    gBldg1953.add(signBox);
     const signCap = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.34, 24), bldgSignBodyMat);
     signCap.rotation.z = Math.PI * 0.5;
     signCap.position.set(sxSign, 1.35, szSign);
-    gBuilding.add(signCap);
+    gBldg1953.add(signCap);
     addBCyl([sxSign + 0.21, -22.2, szSign + 0.74], [sxSign + 0.21, 1.35, szSign + 0.74], 0.032, bldgSignNeonMat, 6);
     addBCyl([sxSign + 0.21, -22.2, szSign - 0.74], [sxSign + 0.21, 1.35, szSign - 0.74], 0.032, bldgSignNeonMat, 6);
     for (let k = 0; k < 16; k++) {
@@ -366,7 +424,143 @@ export function buildFujikoshiBuilding(ctx) {
       );
     }
 
+
+    // =========================================================================
+    // M-25 (ADR-003): 1960–1961 REBUILT GINZA FUJIKOSHI BUILDING (SRC 9F / B3F)
+    // Crisp white horizontal precast spandrels + continuous dark ribbon windows
+    // grounded in 1967 & 1971 Ginza 5-chome archival photographs.
+    // =========================================================================
+    addBBox(BLDG_W, BLDG_H - 0.10, BLDG_D, BX, -13.85, BZ, bldgSpandrelMat, gBldg1960s);
+    // White parapet walls & coping for 1960s rebuilt building
+    addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ + BLDG_D * 0.5 - parT * 0.5, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(BLDG_W, 1.10, parT, BX, 0.55, BZ - BLDG_D * 0.5 + parT * 0.5, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX + BLDG_W * 0.5 - parT * 0.5, 0.55, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(parT, 1.10, BLDG_D - 2 * parT - 0.02, BX - BLDG_W * 0.5 + parT * 0.5, 0.55, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(BLDG_W + 0.28, 0.16, BLDG_D + 0.28, BX, 1.17, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+
+    // 1F Modernist dark-granite colonnade & recessed display windows (y = -27.6..-24.3)
+    addBBox(BLDG_W + 0.14, 3.30, BLDG_D + 0.14, BX, -25.95, BZ, bldgStoneMat, gBldg1960s);
+    for (let bi = -2; bi <= 2; bi++) {
+      const px = BX + bi * 3.45;
+      addBBox(0.54, 3.30, 0.42, px, -25.95, z0F + 0.16, bldgWhiteSpandrelMat, gBldg1960s);
+      if (bi < 2) {
+        addBBox(2.75, 2.55, 0.06, px + 1.725, -26.15, z0F + 0.10, bldgWinLitMat, gBldg1960s);
+      }
+    }
+    // Cantilevered stainless-trimmed entrance marquee
+    addBBox(14.8, 0.24, 1.45, BX, -24.22, z0F + 0.78, bldgMullionAlumMat, gBldg1960s);
+
+    // 8 upper modernist floors (2F..9F, 9 stories total, floor pitch 2.95 m)
+    // Bright white horizontal spandrel bands wrapping all 4 elevations + continuous ribbon windows
+    const nUpper1960s = 8;
+    const flPitch60 = 2.95;
+    for (let fl = 0; fl < nUpper1960s; fl++) {
+      const yFl = -22.85 + fl * flPitch60;
+      const ySpandrel = yFl - 0.88;
+      // Continuous wrap-around white horizontal precast spandrel band
+      addBBox(BLDG_W + 0.28, 1.08, BLDG_D + 0.28, BX, ySpandrel, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+
+      // Front (+Z) & Rear (-Z) continuous ribbon glazing (5 bays)
+      const winH = 1.66;
+      for (let bi = 0; bi < 5; bi++) {
+        const xc = BX - 6.60 + bi * 3.30;
+        const litF = ((fl * 5 + bi * 3) % 4 !== 0);
+        const litB = ((fl * 3 + bi * 2) % 3 === 0);
+        addBBox(3.12, winH, 0.06, xc, yFl + 0.42, z0F + 0.10, litF ? bldgWinLitMat : bldgWinDarkMat, gBldg1960s);
+        addBBox(3.12, winH, 0.06, xc, yFl + 0.42, z0B - 0.10, litB ? bldgSideWinLitMat : bldgSideWinDarkMat, gBldg1960s);
+        // Vertical anodized aluminum mullions
+        addBBox(0.08, winH + 0.10, 0.14, xc - 1.62, yFl + 0.42, z0F + 0.14, bldgMullionAlumMat, gBldg1960s);
+      }
+      // Right (+X, Suzuran-dori) & Left (-X) continuous ribbon glazing (4 bays)
+      for (let bi = 0; bi < 4; bi++) {
+        const zc = BZ - 5.70 + bi * 3.80;
+        const litR = ((fl * 4 + bi) % 3 !== 0);
+        const litL = ((fl + bi * 2) % 3 === 0);
+        addBBox(0.06, winH, 3.60, x0R + 0.10, yFl + 0.42, zc, litR ? bldgSideWinLitMat : bldgSideWinDarkMat, gBldg1960s);
+        addBBox(0.06, winH, 3.60, x0L - 0.10, yFl + 0.42, zc, litL ? bldgSideWinLitMat : bldgSideWinDarkMat, gBldg1960s);
+        addBBox(0.14, winH + 0.10, 0.08, x0R + 0.14, yFl + 0.42, zc - 1.85, bldgMullionAlumMat, gBldg1960s);
+      }
+    }
+    // Top roof cornice band on 9F
+    addBBox(BLDG_W + 0.34, 0.36, BLDG_D + 0.34, BX, -0.18, BZ, bldgWhiteSpandrelMat, gBldg1960s);
+    // Corner white structural piers framing the modernist curtain wall
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addBBox(0.88, BLDG_H - 3.30, 0.88, BX + sx * (BLDG_W * 0.5 - 0.35), -12.15, BZ + sz * (BLDG_D * 0.5 - 0.35), bldgWhiteSpandrelMat, gBldg1960s);
+      }
+    }
+    // 1960s modernized 2-tier white-tiled penthouse (identical clearance r_min = 8.49 m)
+    addBBox(4.80, 5.20, 2.40, 8.20, 2.60, -7.20, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(5.08, 0.18, 2.68, 8.20, 5.29, -7.20, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(3.60, 0.72, 0.08, 8.20, 4.05, -5.94, bldgWinDarkMat, gBldg1960s);
+    addBBox(3.60, 6.80, 2.06, 8.70, 3.40, -9.47, bldgWhiteSpandrelMat, gBldg1960s);
+    addBBox(3.84, 0.18, 2.30, 8.70, 6.89, -9.47, bldgMullionAlumMat, gBldg1960s);
+    // 1960s vertical Yamaichi / tenant sign on the +X/+Z corner
+    const signBox60 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 23.6, 1.56), signMats);
+    signBox60.position.set(sxSign, -10.45, szSign);
+    gBldg1960s.add(signBox60);
+    const signCap60 = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.34, 24), bldgMullionAlumMat);
+    signCap60.rotation.z = Math.PI * 0.5;
+    signCap60.position.set(sxSign, 1.35, szSign);
+    gBldg1960s.add(signCap60);
+    addBCyl([sxSign + 0.21, -22.2, szSign + 0.74], [sxSign + 0.21, 1.35, szSign + 0.74], 0.032, bldgSignNeonMat, 6, gBldg1960s);
+    addBCyl([sxSign + 0.21, -22.2, szSign - 0.74], [sxSign + 0.21, 1.35, szSign - 0.74], 0.032, bldgSignNeonMat, 6, gBldg1960s);
+
+    // =========================================================================
+    // M-26: SHARED ROOFTOP EQUIPMENT & WEATHERING
+    // Roof drains (ルーフドレン), HVAC ducts (換気ダクト), elevated water tank (高架水槽),
+    // and penthouse steel access door with rain hood & rust apron (ペントハウス扉)
+    // =========================================================================
+    // 1) 4 Cast-iron roof drains (ルーフドレン) near parapet corners
+    for (const [dx, dz] of [[-6.1, 5.9], [10.1, 5.9], [10.1, -9.9], [-6.1, -9.9]]) {
+      addBBox(0.36, 0.03, 0.36, dx, 0.015, dz, bldgSteelMat, gBldgShared);
+      addBBox(0.26, 0.05, 0.26, dx, 0.03, dz, bldgRustMat, gBldgShared);
+    }
+
+    // 2) Penthouse steel access door (ペントハウス扉) + rain hood + concrete step + rust apron
+    addBBox(0.96, 1.98, 0.08, 6.75, 1.02, -5.98, bldgSteelMat, gBldgShared);
+    addBBox(0.05, 0.18, 0.08, 7.12, 1.00, -5.91, bldgMullionAlumMat, gBldgShared);
+    addBBox(1.24, 0.08, 0.42, 6.75, 2.08, -5.80, bldgDuctMat, gBldgShared);
+    addBBox(1.16, 0.14, 0.48, 6.75, 0.07, -5.74, bldgStoneMat, gBldgShared);
+    addBBox(0.92, 0.02, 0.55, 6.75, 0.01, -5.42, bldgRustMat, gBldgShared);
+
+    // 3) Galvanized HVAC ventilation ducts (換気ダクト) along east/rear roof
+    addBBox(3.40, 0.44, 0.46, 7.90, 0.48, -4.60, bldgDuctMat, gBldgShared);
+    addBBox(0.46, 0.44, 2.20, 9.38, 0.48, -3.50, bldgDuctMat, gBldgShared);
+    addBBox(0.46, 0.92, 0.46, 6.20, 0.72, -4.60, bldgDuctMat, gBldgShared);
+    // Duct support cradles & flange seams
+    for (const dx of [6.6, 7.6, 8.6, 9.38]) {
+      addBBox(0.06, 0.50, 0.52, dx, 0.25, -4.60, bldgSteelMat, gBldgShared);
+    }
+    addBBox(0.52, 0.50, 0.06, 9.38, 0.25, -2.80, bldgSteelMat, gBldgShared);
+
+    // 4) Elevated rooftop water tank (高架水槽) on braced steel legs beside penthouse (x=4.2, z=-8.6)
+    const txW = 4.20, tzW = -8.60;
+    for (const sx of [-0.72, 0.72]) {
+      for (const sz of [-0.72, 0.72]) {
+        addBCyl([txW + sx, 0.0, tzW + sz], [txW + sx, 1.85, tzW + sz], 0.055, bldgSteelMat, 6, gBldgShared);
+      }
+    }
+    // Cross-bracing on water tank tower
+    addBCyl([txW - 0.72, 0.15, tzW + 0.72], [txW + 0.72, 1.75, tzW + 0.72], 0.025, bldgSteelMat, 5, gBldgShared);
+    addBCyl([txW + 0.72, 0.15, tzW + 0.72], [txW - 0.72, 1.75, tzW + 0.72], 0.025, bldgSteelMat, 5, gBldgShared);
+    // Steel platform & FRP/panel water tank cube
+    addBBox(1.86, 0.12, 1.86, txW, 1.88, tzW, bldgSteelMat, gBldgShared);
+    addBBox(1.68, 1.72, 1.68, txW, 2.80, tzW, bldgTankMat, gBldgShared);
+    addBBox(1.76, 0.08, 1.76, txW, 3.68, tzW, bldgDuctMat, gBldgShared);
+    // Tank top inspection hatch + supply & overflow standpipes + rust stain under overflow
+    addBBox(0.48, 0.12, 0.48, txW - 0.32, 3.74, tzW + 0.25, bldgSteelMat, gBldgShared);
+    addBCyl([txW + 0.96, 0.0, tzW + 0.35], [txW + 0.96, 3.45, tzW + 0.35], 0.042, bldgDuctMat, 6, gBldgShared);
+    addBCyl([txW + 0.96, 3.45, tzW + 0.35], [txW + 0.80, 3.45, tzW + 0.35], 0.042, bldgDuctMat, 6, gBldgShared);
+    addBBox(0.46, 0.02, 0.46, txW + 0.96, 0.01, tzW + 0.35, bldgRustMat, gBldgShared);
   })();
+
+  function setEra(era) {
+    const is53 = (era === '1953');
+    gBldg1953.visible = is53;
+    gBldg1960s.visible = !is53;
+  }
+  setEra('1960s');
 
   function updateEnv(mode) {
     if (mode === 'night') {
@@ -396,5 +590,5 @@ export function buildFujikoshiBuilding(ctx) {
     }
   }
 
-  return { updateEnv, updateLOD };
+  return { updateEnv, updateLOD, setEra };
 }

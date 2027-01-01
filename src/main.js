@@ -150,6 +150,7 @@ async function init() {
     const is53 = (currentEra === '1953');
     gEra1953.visible = is53;
     gEra1960s.visible = !is53;
+    if (buildingCtrl && buildingCtrl.setEra) buildingCtrl.setEra(currentEra);
 
     // Update HUD title & subtitle
     setStat(
