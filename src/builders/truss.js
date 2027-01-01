@@ -151,11 +151,12 @@ export function buildLowerTrussAndMaintenance(ctx) {
 
   // Central-Axis Slip-Ring Collector & Drive Motor Mechanism (y = 9.05 to 10.9 m)
   addCylinderBetween(gTruss, new THREE.Vector3(0, 8.00, 0), new THREE.Vector3(0, 8.15, 0), 1.10, 1.10, mats.steelDark, 16);
-  addCylinderBetween(gTruss, new THREE.Vector3(0.55, 8.17, -0.35), new THREE.Vector3(0.55, 8.17, 0.35), 0.26, 0.26, mats.motor, 12);
-  const gearBox = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.32), mats.steelDark);
-  gearBox.position.set(0.55, 8.43, 0.48);
+  // T3-01: Mount stationary drive motor, gearbox & vertical shaft below y=8.15 so rotating ring-gear spokes (Y_GEAR=8.50) clear cleanly
+  addCylinderBetween(gTruss, new THREE.Vector3(0.55, 7.74, -0.35), new THREE.Vector3(0.55, 7.74, 0.35), 0.24, 0.24, mats.motor, 12);
+  const gearBox = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.32), mats.steelDark);
+  gearBox.position.set(0.55, 7.82, 0.48);
   gTruss.add(gearBox);
-  addCylinderBetween(gTruss, new THREE.Vector3(0.55, 8.15, 0.48), new THREE.Vector3(0.55, 8.80, 0.48), 0.11, 0.11, mats.brass, 12);
+  addCylinderBetween(gTruss, new THREE.Vector3(0.55, 7.62, 0.48), new THREE.Vector3(0.55, 8.12, 0.48), 0.10, 0.10, mats.brass, 12);
   addCylinderBetween(gBand, new THREE.Vector3(0, 8.41, 0), new THREE.Vector3(0, 8.59, 0), 0.62, 0.62, mats.brass, 24);
   for (let ri = 0; ri < 6; ri++) {
     const yr = 8.75 + ri * 0.17;
@@ -173,6 +174,8 @@ export function buildLowerTrussAndMaintenance(ctx) {
   for (const sgn of [-1, 1]) {
     addCylinderBetween(gHW, new THREE.Vector3(sgn * 0.76, 8.13, 0), new THREE.Vector3(sgn * 0.76, 9.83, 0), 0.045, 0.045, mats.steelDark, 8);
     addTubePath(gHW, [new THREE.Vector3(sgn * 0.76, 9.18, 0), new THREE.Vector3(sgn * 0.30, 7.2, 0), new THREE.Vector3(sgn * 0.24, 4.75, 0)], 0.026, mats.hvWire, false, 5, 2);
+    // T3-06: Porcelain pass-through bushing where HV lead crosses the steel mounting disk (y=8.00..8.15)
+    addCylinderBetween(gHW, new THREE.Vector3(sgn * 0.51, 7.95, 0), new THREE.Vector3(sgn * 0.51, 8.20, 0), 0.055, 0.055, mats.porcelain, 10);
   }
 
   // =========================================================================
@@ -253,13 +256,19 @@ export function buildLowerTrussAndMaintenance(ctx) {
   }
 
   // (b) Ring gear annular sheet-metal grease/rain guard shroud + safety-yellow trim
-  const gearTopHood = new THREE.Mesh(new THREE.RingGeometry(R_GEAR - 0.14, R_GEAR + 0.17, 40), mats.cabinet);
+  if (!mats.cabinetDouble) {
+    mats.cabinetDouble = mats.cabinet.clone();
+    mats.cabinetDouble.side = THREE.DoubleSide;
+  }
+  const gearTopHood = new THREE.Mesh(new THREE.RingGeometry(R_GEAR - 0.14, R_GEAR + 0.17, 40), mats.cabinetDouble);
   gearTopHood.rotation.x = -Math.PI / 2;
   gearTopHood.position.set(0, Y_GEAR + 0.135, 0);
-  gearTopHood.material = mats.cabinet.clone();
-  gearTopHood.material.side = THREE.DoubleSide;
   gWeatherCovers.add(gearTopHood);
-  const gearOuterGuard = new THREE.Mesh(new THREE.CylinderGeometry(R_GEAR + 0.17, R_GEAR + 0.17, 0.24, 40, 1, true), mats.cabinet);
+  // T3-02: Open mesh window around +X pinion zone (thetaStart = PI/2 + 0.24) so guard clears pinion & pinBox
+  const gearOuterGuard = new THREE.Mesh(
+    new THREE.CylinderGeometry(R_GEAR + 0.17, R_GEAR + 0.17, 0.24, 40, 1, true, Math.PI * 0.5 + 0.24, Math.PI * 2 - 0.48),
+    mats.cabinetDouble
+  );
   gearOuterGuard.position.set(0, Y_GEAR + 0.015, 0);
   gWeatherCovers.add(gearOuterGuard);
   const gearSafetyRim = new THREE.Mesh(new THREE.TorusGeometry(R_GEAR + 0.175, 0.018, 6, 40), mats.safetyYellow);
@@ -267,26 +276,27 @@ export function buildLowerTrussAndMaintenance(ctx) {
   gearSafetyRim.position.set(0, Y_GEAR - 0.10, 0);
   gWeatherCovers.add(gearSafetyRim);
 
-  // (c) Pinion & auxiliary drive motor rain housing with bolted side inspection cover
-  const pinBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 0.62), mats.cabinet);
-  pinBox.position.set(PIN_X, 8.68, 0);
+  // (c) Pinion & auxiliary drive motor rain housing shifted clear of ring-gear teeth & outer guard (T3-02)
+  const pinBoxX = PIN_X + 0.14;
+  const pinBox = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.88, 0.58), mats.cabinet);
+  pinBox.position.set(pinBoxX, 8.68, 0);
   gWeatherCovers.add(pinBox);
-  const pinCap = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.70), mats.steelDark);
-  pinCap.position.set(PIN_X, 9.14, 0);
+  const pinCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.64), mats.steelDark);
+  pinCap.position.set(pinBoxX, 9.14, 0);
   pinCap.rotation.z = -0.06;
   gWeatherCovers.add(pinCap);
   const pinPlate = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 0.44), mats.steelPainted);
-  pinPlate.position.set(PIN_X + 0.315, 8.68, 0);
+  pinPlate.position.set(pinBoxX + 0.255, 8.68, 0);
   gWeatherCovers.add(pinPlate);
 
-  // 8 Upper Radial Spoke Trusses (y = 10.95 to 11.55 m, clearing y = 8.95-10.0m catwalk headroom!)
+  // 8 Upper Radial Spoke Trusses (hub at y=10.22 m, clearing stationary srRoof top=10.09 m, T3-03)
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
     const ca = Math.cos(a), sa = Math.sin(a);
-    const pHub = new THREE.Vector3(0.55 * ca, 9.90, 0.55 * sa);
+    const pHub = new THREE.Vector3(0.55 * ca, 10.22, 0.55 * sa);
     const pRim = new THREE.Vector3((SPHERE_R + 0.40) * ca, SPHERE_CY + 0.95, (SPHERE_R + 0.40) * sa);
-    const pKing = new THREE.Vector3(0.55 * ca, 10.45, 0.55 * sa);
-    const pMid = new THREE.Vector3(3.20 * ca, 10.00, 3.20 * sa);
+    const pKing = new THREE.Vector3(0.55 * ca, 10.72, 0.55 * sa);
+    const pMid = new THREE.Vector3(3.20 * ca, 10.40, 3.20 * sa);
     addAngleBeamBetween(gBand, pHub, pRim, 0.09, 0.014, mats.steelDark);
     addAngleBeamBetween(gBand, pKing, pMid, 0.07, 0.011, mats.steelDark);
     addAngleBeamBetween(gBand, pMid, new THREE.Vector3((SPHERE_R + 0.86) * ca, SPHERE_CY + 1.20, (SPHERE_R + 0.86) * sa), 0.07, 0.011, mats.steelDark);
@@ -519,15 +529,16 @@ export function buildLowerTrussAndMaintenance(ctx) {
     addAngleBeamBetween(gMaint, new THREE.Vector3(0.22 * ca, 6.65, 0.22 * sa), new THREE.Vector3(3.80 * ca, 7.90, 3.80 * sa), 0.09, 0.013, mats.steelDark);
   }
 
-  // 3) North polar crown inspection deck (parametric below north pole)
+  // 3) North polar crown inspection deck (parametric below north pole; outer r=1.82 accepts offset vertical ladder)
   const yNorthDeck = SPHERE_CY + SPHERE_R - 0.60;
-  addAnnularCatwalk(gMaint, yNorthDeck, 0.45, 1.35, 20, 10, false);
+  addAnnularCatwalk(gMaint, yNorthDeck, 0.45, 1.82, 24, 12, false);
 
   // 4) Safety-caged vertical access ladders: roof -> lower deck -> equatorial deck -> north polar deck
   const ladA = THREE.MathUtils.degToRad(15);
   addCagedVerticalLadder(gMaint, 3.55 * Math.cos(ladA), 3.55 * Math.sin(ladA), ladA, 0.0, 4.75, 2.20);
-  const mastLadA = THREE.MathUtils.degToRad(195);
-  addCagedVerticalLadder(gMaint, 0.42 * Math.cos(mastLadA), 0.42 * Math.sin(mastLadA), mastLadA, 2.75, yNorthDeck, 3.55);
+  // T3-04: Offset vertical ladder to r=1.72 m, yaw=215° so it clears solid disk (r=1.10), slip-ring, srRoof & ring-gear guard (r=1.55)
+  const mastLadA = THREE.MathUtils.degToRad(215);
+  addCagedVerticalLadder(gMaint, 1.72 * Math.cos(mastLadA), 1.72 * Math.sin(mastLadA), mastLadA, 2.75, yNorthDeck, 3.55);
 
   // 5) Exterior Spherical Rolling Inspection Ladder (1953 smooth shell only; avoids clipping 1960s pleats)
   const rollTarget = gMaint1953 || gMaint;
@@ -612,7 +623,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
     { y: SPHERE_CY, r: SPHERE_R - 0.14, nBoxes: 12 },
     { y: SPHERE_CY + SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
     { y: SPHERE_CY - SPHERE_R * Math.sin(THREE.MathUtils.degToRad(35)), r: SPHERE_R * Math.cos(THREE.MathUtils.degToRad(35)) - 0.38, nBoxes: 4 },
-    { y: SPHERE_CY + SPHERE_R + 0.56, r: 1.58, nBoxes: 4 },
+    { y: 15.18, r: 1.58, nBoxes: 4 },
   ];
   conduitRings.forEach((cr) => {
     const pts = [];
@@ -629,7 +640,10 @@ export function buildLowerTrussAndMaintenance(ctx) {
       gMaint.add(jb);
     }
   });
-  addCylinderBetween(gMaint, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
+  // T3-11: Split lightning down-conductor cleanly across flexible braided expansion joints
+  addCylinderBetween(gMaint, new THREE.Vector3(0.22, 0.0, 0.0), new THREE.Vector3(0.20, 8.38, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint, new THREE.Vector3(0.20, 8.66, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R - 0.16, 0.0), 0.014, 0.014, mats.copper, 6);
+  addCylinderBetween(gMaint, new THREE.Vector3(0.18, SPHERE_CY + SPHERE_R + 0.16, 0.0), new THREE.Vector3(0.20, SPHERE_CY + SPHERE_R + 2.8, 0.0), 0.014, 0.014, mats.copper, 6);
 
   // M-21: Lightning-rod flexible copper bonding braid across rotating shaft/polar joint & rooftop earthing test box ("接地試験箱")
   const braidPts = [
@@ -658,7 +672,8 @@ export function buildLowerTrussAndMaintenance(ctx) {
 
   // M-20: Rooftop Flasher / Substation Control Shack ("点滅器室") with rain canopy, louvers & overhead power conduit bridge
   const shack = new THREE.Group();
-  shack.position.set(-4.85, 0.0, -4.65);
+  // T3-05: Positioned clear of Pier 4 concrete plinth pad (-2.675, -4.633)
+  shack.position.set(-5.45, 0.0, -5.25);
   shack.rotation.y = Math.PI * 0.22;
   const shackBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 1.95), mats.cabinet);
   shackBody.position.y = 1.125;
@@ -696,10 +711,16 @@ export function buildLowerTrussAndMaintenance(ctx) {
   shack.add(ventCap);
   gMaint.add(shack);
 
-  // Overhead 3-conduit main power bridge (主幹電源配管) from shack roof into lower truss ring (y = 2.55 m)
-  const pShackOut = new THREE.Vector3(-4.05, 2.38, -3.95);
+  // Overhead 3-conduit main power bridge (主幹電源配管) from shack roof weatherhead into lower truss ring (y = 2.55 m)
+  const pShackOut = new THREE.Vector3(-4.65, 2.42, -4.55);
   const pTrussIn = new THREE.Vector3(-1.75, 2.55, -1.75);
   const bridgePerp = new THREE.Vector3(0.707, 0, -0.707);
+  // T3-09: Steel weatherhead mast & roof flashing flange at shack eave
+  addCylinderBetween(gMaint, new THREE.Vector3(pShackOut.x, 2.26, pShackOut.z), new THREE.Vector3(pShackOut.x, 2.48, pShackOut.z), 0.11, 0.11, mats.steelDark, 10);
+  const whHood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.24), mats.steelDark);
+  whHood.position.set(pShackOut.x, 2.48, pShackOut.z);
+  whHood.rotation.y = Math.PI * 0.25;
+  gMaint.add(whHood);
   for (const off of [-0.10, 0.0, 0.10]) {
     const b0 = pShackOut.clone().addScaledVector(bridgePerp, off);
     const b1 = pTrussIn.clone().addScaledVector(bridgePerp, off);
@@ -715,7 +736,7 @@ export function buildLowerTrussAndMaintenance(ctx) {
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
     const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-    for (const ty of [2.62, 3.08]) {
+    for (const ty of [2.604, 3.064]) {
       for (const s of [-0.39, -0.13, 0.13, 0.39]) {
         txSpecs.push({
           pos: new THREE.Vector3(2.15 * Math.cos(a), ty, 2.15 * Math.sin(a)).addScaledVector(tVec, s),
@@ -754,10 +775,15 @@ export function buildLowerTrussAndMaintenance(ctx) {
   }
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI * 2) / 6;
-    const tVec = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const tVec = new THREE.Vector3(-sa, 0, ca);
+    // T3-07: Steel support bracket rail & tie-back struts seating Zone D transformers
+    const pRailC = new THREE.Vector3(1.68 * ca, 15.025, 1.68 * sa);
+    addCylinderBetween(gMaint, pRailC.clone().addScaledVector(tVec, -0.36), pRailC.clone().addScaledVector(tVec, 0.36), 0.018, 0.018, mats.steelDark, 6);
+    addCylinderBetween(gMaint, new THREE.Vector3(1.42 * ca, 15.18, 1.42 * sa), pRailC, 0.016, 0.016, mats.steelDark, 5);
     for (const s of [-0.26, 0.0, 0.26]) {
       txSpecs.push({
-        pos: new THREE.Vector3(1.68 * Math.cos(a), 15.10, 1.68 * Math.sin(a)).addScaledVector(tVec, s),
+        pos: new THREE.Vector3(1.68 * ca, 15.10, 1.68 * sa).addScaledVector(tVec, s),
         yaw: -a, angle: a, sOff: s, conduitY: 15.18, conduitR: 1.58,
       });
     }

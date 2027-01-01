@@ -379,7 +379,7 @@ export function buildFujikoshiBuilding(ctx) {
     });
     addBBox(12.8, 0.24, 1.40, BX, -24.12, z0F + 0.78, bldgStoneMat);
 
-    // ---- TWO-TIERED STEPPED ROOFTOP PENTHOUSE (r_min = 8.49m, 100% clear of globe & rotating neon!) ----
+    // ---- TWO-TIERED STEPPED ROOFTOP PENTHOUSE (r_min = 8.35 m, 100% clear of globe & rotating neon!) ----
     addBBox(4.80, 5.20, 2.40, 8.20, 2.60, -7.20, bldgWallMat);
     addBBox(5.08, 0.18, 2.68, 8.20, 5.29, -7.20, bldgWallMat);
     addBBox(3.60, 0.68, 0.08, 8.20, 4.05, -5.94, bldgWinDarkMat);
@@ -448,7 +448,7 @@ export function buildFujikoshiBuilding(ctx) {
       }
     }
     // Cantilevered stainless-trimmed entrance marquee
-    addBBox(14.8, 0.24, 1.45, BX, -24.22, z0F + 0.78, bldgMullionAlumMat, gBldg1960s);
+    addBBox(14.8, 0.24, 1.45, BX, -24.42, z0F + 0.78, bldgMullionAlumMat, gBldg1960s);
 
     // 8 upper modernist floors (2F..9F, 9 stories total, floor pitch 2.95 m)
     // Bright white horizontal spandrel bands wrapping all 4 elevations + continuous ribbon windows
@@ -489,7 +489,7 @@ export function buildFujikoshiBuilding(ctx) {
         addBBox(0.88, BLDG_H - 3.30, 0.88, BX + sx * (BLDG_W * 0.5 - 0.35), -12.15, BZ + sz * (BLDG_D * 0.5 - 0.35), bldgWhiteSpandrelMat, gBldg1960s);
       }
     }
-    // 1960s modernized 2-tier white-tiled penthouse (identical clearance r_min = 8.49 m)
+    // 1960s modernized 2-tier white-tiled penthouse (identical clearance r_min = 8.35 m)
     addBBox(4.80, 5.20, 2.40, 8.20, 2.60, -7.20, bldgWhiteSpandrelMat, gBldg1960s);
     addBBox(5.08, 0.18, 2.68, 8.20, 5.29, -7.20, bldgWhiteSpandrelMat, gBldg1960s);
     addBBox(3.60, 0.72, 0.08, 8.20, 4.05, -5.94, bldgWinDarkMat, gBldg1960s);
@@ -505,6 +505,16 @@ export function buildFujikoshiBuilding(ctx) {
     gBldg1960s.add(signCap60);
     addBCyl([sxSign + 0.21, -22.2, szSign + 0.74], [sxSign + 0.21, 1.35, szSign + 0.74], 0.032, bldgSignNeonMat, 6, gBldg1960s);
     addBCyl([sxSign + 0.21, -22.2, szSign - 0.74], [sxSign + 0.21, 1.35, szSign - 0.74], 0.032, bldgSignNeonMat, 6, gBldg1960s);
+    // T3-12: Top semicircular neon arch framing 1960s corner sign cap
+    for (let k = 0; k < 16; k++) {
+      const a0 = Math.PI * (k / 16);
+      const a1 = Math.PI * ((k + 1) / 16);
+      addBCyl(
+        [sxSign + 0.21, 1.35 + 0.74 * Math.sin(a0), szSign + 0.74 * Math.cos(a0)],
+        [sxSign + 0.21, 1.35 + 0.74 * Math.sin(a1), szSign + 0.74 * Math.cos(a1)],
+        0.032, bldgSignNeonMat, 6, gBldg1960s
+      );
+    }
 
     // =========================================================================
     // M-26: SHARED ROOFTOP EQUIPMENT & WEATHERING
@@ -634,15 +644,15 @@ export function buildFujikoshiBuilding(ctx) {
     m.userData.noShadowCast = true;
     gStreetscape.add(m);
   };
-  // Fujikoshi block sidewalk apron
-  addWalk(23.2, 0.18, 22.8, 2.0, -27.53, -2.0, sidewalkMat);
-  addWalk(23.4, 0.20, 0.28, 2.0, -27.52, 9.40, curbMat);
-  addWalk(0.28, 0.20, 22.8, 13.60, -27.52, -2.0, curbMat);
+  // Fujikoshi block sidewalk apron (bottom at -27.615, 5 mm above roadMesh -27.62 to prevent Z-fighting, T3-16)
+  addWalk(23.2, 0.18, 22.8, 2.0, -27.525, -2.0, sidewalkMat);
+  addWalk(23.4, 0.20, 0.28, 2.0, -27.515, 9.40, curbMat);
+  addWalk(0.28, 0.20, 22.8, 13.60, -27.515, -2.0, curbMat);
   // Opposite Harumi-dori south sidewalk & east Suzuran-dori sidewalk
-  addWalk(120.0, 0.18, 10.0, 0.0, -27.53, 32.5, sidewalkMat);
-  addWalk(120.0, 0.20, 0.28, 0.0, -27.52, 27.5, curbMat);
-  addWalk(14.0, 0.18, 70.0, 30.5, -27.53, -26.0, sidewalkMat);
-  addWalk(0.28, 0.20, 70.0, 23.5, -27.52, -26.0, curbMat);
+  addWalk(120.0, 0.18, 10.0, 0.0, -27.525, 32.5, sidewalkMat);
+  addWalk(120.0, 0.20, 0.28, 0.0, -27.515, 27.5, curbMat);
+  addWalk(14.0, 0.18, 70.0, 30.5, -27.525, -26.0, sidewalkMat);
+  addWalk(0.28, 0.20, 70.0, 23.5, -27.515, -26.0, curbMat);
 
   // 2) Vintage Ginza opal-glass globe streetlamps along Harumi-dori & Suzuran-dori
   const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x1e252e, roughness: 0.45, metalness: 0.78 });
@@ -810,8 +820,8 @@ export function buildFujikoshiBuilding(ctx) {
   addReflectionPool(7.2, 6.4, -1.2, 0.014, 2.4, 0xff4052, 0.28);
   addReflectionPool(8.5, 5.8, 2.6, 0.014, -1.8, 0xa8ffe4, 0.24);
 
-  // Lightweight animated falling rain streaks (420 diagonal line segments)
-  const RAIN_COUNT = 420;
+  // Lightweight animated falling rain streaks (760 diagonal line segments covering bldg radius=56, T3-15)
+  const RAIN_COUNT = 760;
   const rainPos = new Float32Array(RAIN_COUNT * 6);
   const rainSeeds = new Float32Array(RAIN_COUNT * 4); // x0, y0, z0, speed
   for (let i = 0; i < RAIN_COUNT; i++) {
@@ -819,9 +829,9 @@ export function buildFujikoshiBuilding(ctx) {
     const s2 = ((i * 19349663) % 10000) / 10000;
     const s3 = ((i * 83492791) % 10000) / 10000;
     const s4 = ((i * 2971215073) % 1000) / 1000;
-    const rx = (s1 - 0.5) * 54.0 + 1.5;
-    const ry = -26.0 + s2 * 56.0;
-    const rz = (s3 - 0.5) * 54.0 + 2.0;
+    const rx = (s1 - 0.5) * 110.0 + 1.5;
+    const ry = -26.0 + s2 * 58.0;
+    const rz = (s3 - 0.5) * 110.0 + 2.0;
     const spd = 22.0 + s4 * 10.0;
     rainSeeds[i * 4 + 0] = rx;
     rainSeeds[i * 4 + 1] = ry;
