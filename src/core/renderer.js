@@ -83,6 +83,88 @@ export function createRenderPipeline() {
   neonWarmBounce.position.set(0, SPHERE_CY - 4.8, 0);
   scene.add(neonWarmBounce);
 
+  // Procedural Ginza Skyglow & Atmospheric Horizon Dome (M-08)
+  const skyUniforms = {
+    uZenith: { value: new THREE.Color(0x040714) },
+    uMid: { value: new THREE.Color(0x0b1530) },
+    uHorizon: { value: new THREE.Color(0x281d2c) },
+    uGround: { value: new THREE.Color(0x060812) },
+    uGlowColor: { value: new THREE.Color(0xff9b54) },
+    uGlowDir: { value: new THREE.Vector3(0.55, 0.08, 0.82).normalize() },
+    uGlowStrength: { value: 0.22 },
+  };
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(280, 32, 20),
+    new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenith;
+        uniform vec3 uMid;
+        uniform vec3 uHorizon;
+        uniform vec3 uGround;
+        uniform vec3 uGlowColor;
+        uniform vec3 uGlowDir;
+        uniform float uGlowStrength;
+        varying vec3 vWorldDir;
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = dir.y;
+          vec3 col;
+          if (h >= 0.0) {
+            float tLow = smoothstep(0.0, 0.22, h);
+            float tHigh = smoothstep(0.18, 0.78, h);
+            col = mix(uHorizon, uMid, tLow);
+            col = mix(col, uZenith, tHigh);
+          } else {
+            col = mix(uHorizon, uGround, smoothstep(0.0, -0.25, h));
+          }
+          // Subtle Ginza urban horizon light-pollution lobe
+          float horBand = exp(-abs(h - 0.03) * 9.5);
+          float az = max(0.0, dot(dir, uGlowDir));
+          col += uGlowColor * (uGlowStrength * horBand * (0.35 + 0.65 * pow(az, 2.5)));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    })
+  );
+  skyDome.renderOrder = -10;
+  scene.add(skyDome);
+
+  function updateSkyPalette(mode) {
+    if (mode === 'night') {
+      skyUniforms.uZenith.value.setHex(0x040714);
+      skyUniforms.uMid.value.setHex(0x0b1530);
+      skyUniforms.uHorizon.value.setHex(0x281d2c);
+      skyUniforms.uGround.value.setHex(0x060812);
+      skyUniforms.uGlowColor.value.setHex(0xff9b54);
+      skyUniforms.uGlowStrength.value = 0.22;
+    } else if (mode === 'dusk') {
+      skyUniforms.uZenith.value.setHex(0x141230);
+      skyUniforms.uMid.value.setHex(0x3a2652);
+      skyUniforms.uHorizon.value.setHex(0xc46b4b);
+      skyUniforms.uGround.value.setHex(0x161124);
+      skyUniforms.uGlowColor.value.setHex(0xffaa64);
+      skyUniforms.uGlowStrength.value = 0.34;
+    } else {
+      skyUniforms.uZenith.value.setHex(0x6da4dc);
+      skyUniforms.uMid.value.setHex(0xb8d4f0);
+      skyUniforms.uHorizon.value.setHex(0xe8eff6);
+      skyUniforms.uGround.value.setHex(0x9aa6b4);
+      skyUniforms.uGlowColor.value.setHex(0xfff6e5);
+      skyUniforms.uGlowStrength.value = 0.16;
+    }
+  }
+
   // =========================================================================
   // GPU MULTI-PASS SELECTIVE BLOOM PIPELINE (Self-contained Three.js r128)
   // Uses 13-tap Karis-averaged downsample to prevent sub-pixel bloom flicker
@@ -91,6 +173,7 @@ export function createRenderPipeline() {
   let bloomStrength = 1.15;
   let bloomReady = false;
   let hasMSAA = false;
+  let isHDR = false;
   let rtScene, rtBright, rtBlurA, rtBlurB;
   let postScene, postCam, quadMesh;
   let matBright, matBlur, matComposite;
@@ -102,10 +185,16 @@ export function createRenderPipeline() {
       const h = Math.max(2, Math.floor(window.innerHeight * pr));
       const bw = Math.max(2, Math.floor(w / 2));
       const bh = Math.max(2, Math.floor(h / 2));
+      const gl = renderer.getContext();
+      const canHalfFloat = renderer.capabilities.isWebGL2
+        ? (!!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'))
+        : !!(gl.getExtension('OES_texture_half_float') && gl.getExtension('EXT_color_buffer_half_float'));
+      isHDR = canHalfFloat;
       const rtOpts = {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
+        type: isHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
         stencilBuffer: false,
       };
       if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
@@ -222,6 +311,8 @@ export function createRenderPipeline() {
           uStrength: { value: bloomStrength },
           uVignette: { value: 0.22 },
           uFxaaMix: { value: hasMSAA ? 0.35 : 0.85 },
+          uExposure: { value: 1.02 },
+          uIsHDR: { value: isHDR ? 1.0 : 0.0 },
         },
         vertexShader: vertShader,
         fragmentShader: `
@@ -231,7 +322,17 @@ export function createRenderPipeline() {
           uniform float uStrength;
           uniform float uVignette;
           uniform float uFxaaMix;
+          uniform float uExposure;
+          uniform float uIsHDR;
           varying vec2 vUv;
+          vec3 acesFilm(vec3 x) {
+            const float a = 2.51;
+            const float b = 0.03;
+            const float c = 2.43;
+            const float d = 0.59;
+            const float e = 0.14;
+            return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+          }
           float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
           void main() {
             vec3 rgbM  = texture2D(tScene, vUv).rgb;
@@ -260,7 +361,11 @@ export function createRenderPipeline() {
             vec2 d = vUv - 0.5;
             float vig = 1.0 - uVignette * dot(d, d) * 1.45;
             col *= clamp(vig, 0.72, 1.0);
-            col = col / (vec3(1.0) + max(col - vec3(0.92), vec3(0.0)) * 0.35);
+            if (uIsHDR > 0.5) {
+              col = acesFilm(max(col, vec3(0.0)) * uExposure);
+            } else {
+              col = col / (vec3(1.0) + max(col - vec3(0.92), vec3(0.0)) * 0.35);
+            }
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -298,18 +403,28 @@ export function createRenderPipeline() {
     const envBloomMult = envMode === 'day' ? 0.14 : (envMode === 'dusk' ? 0.78 : 1.0);
     const effBloom = bloomStrength * envBloomMult;
     if (!bloomReady || effBloom <= 0.01) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
       return;
     }
     const bw = rtBright.width;
     const bh = rtBright.height;
-    // 1. Main scene -> rtScene
+    // 1. Main scene -> rtScene (unclamped HDR when HalfFloatType is active)
+    const prevTM = renderer.toneMapping;
+    if (isHDR) renderer.toneMapping = THREE.NoToneMapping;
     renderer.setRenderTarget(rtScene);
     renderer.render(scene, camera);
+    renderer.toneMapping = prevTM;
     // 2. Anti-firefly 13-tap Karis-averaged bright pass -> rtBright
     matBright.uniforms.tDiffuse.value = rtScene.texture;
-    matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : 0.90);
+    if (isHDR) {
+      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.25 : (envMode === 'dusk' ? 1.05 : 1.0);
+      matBright.uniforms.uKnee.value = 0.22;
+    } else {
+      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : 0.90);
+      matBright.uniforms.uKnee.value = 0.14;
+    }
     quadMesh.material = matBright;
     renderer.setRenderTarget(rtBright);
     renderer.render(postScene, postCam);
@@ -338,11 +453,15 @@ export function createRenderPipeline() {
     // 4. Composite -> screen
     matComposite.uniforms.tScene.value = rtScene.texture;
     matComposite.uniforms.tBloom.value = rtBlurB.texture;
-    matComposite.uniforms.uStrength.value = effBloom;
+    matComposite.uniforms.uStrength.value = isHDR ? (effBloom * 0.62) : effBloom;
     matComposite.uniforms.uVignette.value = envMode === 'day' ? 0.0 : (envMode === 'dusk' ? 0.14 : 0.22);
+    matComposite.uniforms.uExposure.value = renderer.toneMappingExposure;
     quadMesh.material = matComposite;
+    const savedTM = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
+    renderer.toneMapping = savedTM;
   }
 
   // Street-level reference grid beneath Ginza Fujikoshi Building (y = -27.6m)
@@ -367,6 +486,7 @@ export function createRenderPipeline() {
     getBloomStrength: () => bloomStrength,
     setBloomStrength: (v) => { bloomStrength = v; },
     getEnvMode: () => envMode,
-    setEnvMode: (m) => { envMode = m; },
+    setEnvMode: (m) => { envMode = m; updateSkyPalette(m); },
+    isHDR: () => isHDR,
   };
 }

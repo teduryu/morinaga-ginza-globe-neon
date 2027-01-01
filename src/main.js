@@ -424,6 +424,7 @@ async function init() {
       }
       return false;
     },
+    isHDR: pipeline.isHDR,
     camCtrl,
   };
 
