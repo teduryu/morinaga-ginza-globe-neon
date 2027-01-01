@@ -11,9 +11,9 @@
 
 ## 進捗サマリー
 
-- **完了**: 10 / 28 (`M-01`〜`M-10`)
+- **完了**: 12 / 28 (`M-01`〜`M-12` — Phase 0〜2 完了)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
-- **次フェーズ**: Phase 2（PR #14〜#16相当：HDRブルーム・ネオン光学シェーダー・シャドウ＆動的バウンス光）
+- **次フェーズ**: Phase 3（1960年代碍子/ブーツ・1.5m分割＆黒塗り遮光・250台GTO配線・防雨カバー＆点滅器室）
 
 ## 全28項目レジャー (`M-01`〜`M-28`)
 
@@ -29,8 +29,8 @@
 | **M-08** | Phase 2 | PR #14 | `VERIFIED` | 単色背景から水平線光害グラデーション＋大気散乱スカイドームへの刷新 | `src/core/renderer.js` | 夜景・夕景・昼間の3モードで自然な空のグラデーションが描画される |
 | **M-09** | Phase 2 | PR #15 | `VERIFIED` | ネオン管の視線角フレネル光学シェーダー（白飛び芯→彩度壁）と消灯clearcoatガラス表現 | `src/core/materials.js`, `src/core/geometry.js` | 点灯時は白芯＋色壁、消灯時はクリア/蛍光体ガラスの光沢差が近接で確認できる |
 | **M-10** | Phase 2 | PR #15 | `VERIFIED` | 1960年代中距離LOD (`radius 32〜60m`) のベタ発光化を緩和する縞/粒状シェーダー | `src/controls/flasher.js`, `src/core/materials.js` | デフォルト `bldg` 画角 (`radius=56`) でもネオン管の縞感・キラめきが維持される |
-| **M-11** | Phase 2 | PR #14 | `TODO` | `renderer.shadowMap.enabled = true` と鉄骨・屋上へのソフトシャドウ導入 | `src/core/renderer.js`, `src/builders/*` | 昼間・夕景・夜景でシャドウアクネなくトラスと屋上に影が落ちる |
-| **M-12** | Phase 2 | PR #14 | `TODO` | フェーズ連動の外部動的色バウンス光源群（トラス・リブ・屋上パラペットへの照り返し） | `src/core/renderer.js`, `src/controls/flasher.js` | 1960年代Phase 2消灯・Phase 3アンバー切替に応じて屋上と鉄骨の反射色が変化する |
+| **M-11** | Phase 2 | PR #16 | `VERIFIED` | `renderer.shadowMap.enabled = true` と鉄骨・屋上へのソフトシャドウ導入 | `src/core/renderer.js`, `src/builders/*` | 昼間・夕景・夜景でシャドウアクネなくトラスと屋上に影が落ちる |
+| **M-12** | Phase 2 | PR #16 | `VERIFIED` | フェーズ連動の外部動的色バウンス光源群（トラス・リブ・屋上パラペットへの照り返し） | `src/core/renderer.js`, `src/controls/flasher.js` | 1960年代Phase 2消灯・Phase 3アンバー切替に応じて屋上と鉄骨の反射色が変化する |
 | **M-13** | Phase 3 | PR #15 | `TODO` | 1960年代版2,976本水平ネオン段への3段笠碍子＆電極ブーツのインスタンシング配置 | `src/builders/globe1960s.js` | 近接時に水平ネオン管が宙に浮いておらず、LOD制御でFPS低下を抑える |
 | **M-14** | Phase 3 | PR #15 | `TODO` | 1960年代版頂部クラウン＆赤道11段白リング・ローズ縁リングへの碍子・電極ブーツ追加 | `src/builders/globe1960s.js`, `lettering1960s.js` | 頂部クラウンおよび赤道全リングに物理支持具と電極ブーツが配置される |
 | **M-15** | Phase 3 | PR #15 | `TODO` | 6代目エンゼルマーク盤面の立体外枠フレーム・固定ビス・内照蛍光灯の輝度ムラ表現 | `src/builders/lettering1960s.js` | 近接視点で内照盤面の枠厚み・ビス留め・拡散ムラの質感を確認できる |

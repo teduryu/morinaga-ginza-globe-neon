@@ -17,6 +17,8 @@ export function createRenderPipeline() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   // Procedural PBR Environment Maps (IBL via PMREMGenerator) for realistic steel/copper/porcelain reflections
@@ -69,19 +71,34 @@ export function createRenderPipeline() {
   scene.add(hemiLight);
   const sunLight = new THREE.DirectionalLight(0xc7dcff, 0.65);
   sunLight.position.set(18, 28, 22);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 4;
+  sunLight.shadow.camera.far = 95;
+  sunLight.shadow.camera.left = -26;
+  sunLight.shadow.camera.right = 26;
+  sunLight.shadow.camera.top = 28;
+  sunLight.shadow.camera.bottom = -32;
+  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
   const rimLight = new THREE.DirectionalLight(0x4f7cff, 0.35);
   rimLight.position.set(-20, 12, -16);
   scene.add(rimLight);
-  const neonCoreLight = new THREE.PointLight(0xffd27d, 2.2, 42, 1.5);
+  const neonCoreLight = new THREE.PointLight(0xffd27d, 1.6, 42, 1.5);
   neonCoreLight.position.set(0, SPHERE_CY, 0);
   scene.add(neonCoreLight);
-  const neonCoolBounce = new THREE.PointLight(0x38bdf8, 1.4, 30, 1.6);
-  neonCoolBounce.position.set(0, SPHERE_CY + 5.2, 0);
+  // Exterior phase-coupled colored bounce lights (outside sealed shell to illuminate truss, ribs & roof)
+  const neonCoolBounce = new THREE.PointLight(0x9ef5d8, 1.4, 36, 1.5);
+  neonCoolBounce.position.set(4.8, SPHERE_CY + 5.8, 5.2);
   scene.add(neonCoolBounce);
-  const neonWarmBounce = new THREE.PointLight(0xff5e3a, 1.2, 26, 1.6);
-  neonWarmBounce.position.set(0, SPHERE_CY - 4.8, 0);
+  const neonWarmBounce = new THREE.PointLight(0xff5e3a, 1.2, 32, 1.5);
+  neonWarmBounce.position.set(-4.2, SPHERE_CY - 4.2, 5.0);
   scene.add(neonWarmBounce);
+  const neonRoofSpill = new THREE.PointLight(0xffe0e8, 1.1, 28, 1.6);
+  neonRoofSpill.position.set(0.8, 2.4, 3.8);
+  scene.add(neonRoofSpill);
 
   // Procedural Ginza Skyglow & Atmospheric Horizon Dome (M-08)
   const skyUniforms = {
@@ -474,7 +491,7 @@ export function createRenderPipeline() {
     camera,
     renderer,
     envMaps,
-    lights: { hemiLight, sunLight, rimLight, neonCoreLight, neonCoolBounce, neonWarmBounce },
+    lights: { hemiLight, sunLight, rimLight, neonCoreLight, neonCoolBounce, neonWarmBounce, neonRoofSpill },
     roofGrid,
     renderFrame,
     resize() {

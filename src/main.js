@@ -221,6 +221,7 @@ async function init() {
     angelFaceMat1960s,
     neonCoolBounce: lights.neonCoolBounce,
     neonWarmBounce: lights.neonWarmBounce,
+    neonRoofSpill: lights.neonRoofSpill,
     getEra: () => currentEra,
     getPaletteMode,
   });
@@ -457,6 +458,25 @@ async function init() {
     if (gBandDetail1960s) gBandDetail1960s.visible = (radius < 42.0);
     pipeline.renderFrame();
   }
+
+  // Selective shadow casting/receiving on primary architectural & structural meshes (M-11)
+  function enableShadows(group, cast, receive) {
+    group.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (mat.blending === THREE.AdditiveBlending || mat.transparent) return;
+      if (cast) obj.castShadow = true;
+      if (receive) obj.receiveShadow = true;
+    });
+  }
+  enableShadows(gBuilding, true, true);
+  enableShadows(gTruss, true, true);
+  enableShadows(gMaint, false, true);
+  enableShadows(gMaint1953, false, true);
+  enableShadows(gShell, true, true);
+  enableShadows(gShell1960s, true, true);
+  enableShadows(gBand, true, true);
+  enableShadows(gBand1960s, true, true);
 
   applyEra(initialEra);
   applyEnv(initialEnv);
