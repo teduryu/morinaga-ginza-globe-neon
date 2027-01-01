@@ -165,6 +165,13 @@ export function createRenderPipeline() {
       skyUniforms.uGround.value.setHex(0x060812);
       skyUniforms.uGlowColor.value.setHex(0xff9b54);
       skyUniforms.uGlowStrength.value = 0.22;
+    } else if (mode === 'rain') {
+      skyUniforms.uZenith.value.setHex(0x03050d);
+      skyUniforms.uMid.value.setHex(0x0c1428);
+      skyUniforms.uHorizon.value.setHex(0x262038);
+      skyUniforms.uGround.value.setHex(0x05070f);
+      skyUniforms.uGlowColor.value.setHex(0xff8258);
+      skyUniforms.uGlowStrength.value = 0.30;
     } else if (mode === 'dusk') {
       skyUniforms.uZenith.value.setHex(0x141230);
       skyUniforms.uMid.value.setHex(0x3a2652);
@@ -436,10 +443,10 @@ export function createRenderPipeline() {
     // 2. Anti-firefly 13-tap Karis-averaged bright pass -> rtBright
     matBright.uniforms.tDiffuse.value = rtScene.texture;
     if (isHDR) {
-      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.25 : (envMode === 'dusk' ? 1.05 : 1.0);
-      matBright.uniforms.uKnee.value = 0.22;
+      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.25 : (envMode === 'dusk' ? 1.05 : (envMode === 'rain' ? 0.94 : 1.0));
+      matBright.uniforms.uKnee.value = envMode === 'rain' ? 0.25 : 0.22;
     } else {
-      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : 0.90);
+      matBright.uniforms.uThreshold.value = envMode === 'day' ? 1.05 : (envMode === 'dusk' ? 0.95 : (envMode === 'rain' ? 0.86 : 0.90));
       matBright.uniforms.uKnee.value = 0.14;
     }
     quadMesh.material = matBright;
@@ -471,7 +478,7 @@ export function createRenderPipeline() {
     matComposite.uniforms.tScene.value = rtScene.texture;
     matComposite.uniforms.tBloom.value = rtBlurB.texture;
     matComposite.uniforms.uStrength.value = isHDR ? (effBloom * 0.62) : effBloom;
-    matComposite.uniforms.uVignette.value = envMode === 'day' ? 0.0 : (envMode === 'dusk' ? 0.14 : 0.22);
+    matComposite.uniforms.uVignette.value = envMode === 'day' ? 0.0 : (envMode === 'dusk' ? 0.14 : (envMode === 'rain' ? 0.26 : 0.22));
     matComposite.uniforms.uExposure.value = renderer.toneMappingExposure;
     quadMesh.material = matComposite;
     const savedTM = renderer.toneMapping;
@@ -481,18 +488,12 @@ export function createRenderPipeline() {
     renderer.toneMapping = savedTM;
   }
 
-  // Street-level reference grid beneath Ginza Fujikoshi Building (y = -27.6m)
-  const roofGrid = new THREE.GridHelper(56, 28, 0x334155, 0x1e293b);
-  roofGrid.position.y = -27.62;
-  scene.add(roofGrid);
-
   return {
     scene,
     camera,
     renderer,
     envMaps,
     lights: { hemiLight, sunLight, rimLight, neonCoreLight, neonCoolBounce, neonWarmBounce, neonRoofSpill },
-    roofGrid,
     renderFrame,
     resize() {
       camera.aspect = window.innerWidth / window.innerHeight;

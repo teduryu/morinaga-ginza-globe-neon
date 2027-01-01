@@ -555,32 +555,378 @@ export function buildFujikoshiBuilding(ctx) {
     addBBox(0.46, 0.02, 0.46, txW + 0.96, 0.01, tzW + 0.35, bldgRustMat, gBldgShared);
   })();
 
+  // =========================================================================
+  // M-27: GINZA 5-CHOME STREETSCAPE, SURROUNDING CONTEXT & RAINY NIGHT FX
+  // Replaces debug GridHelper with Harumi-dori & Suzuran-dori asphalt roadbed,
+  // granite sidewalks, vintage Ginza globe streetlamps, surrounding Ginza 4–5
+  // chome landmark silhouettes (Wako, 1960s San-ai Dream Center & Sony Bldg),
+  // and Rainy Night ('rain') wet neon reflections + falling rain streaks.
+  // =========================================================================
+  const gStreetscape = new THREE.Group();
+  const gStreet1960s = new THREE.Group();
+  const gRainFX = new THREE.Group();
+  gBuilding.add(gStreetscape, gStreet1960s, gRainFX);
+
+  // 1) Procedural Harumi-dori & Suzuran-dori asphalt roadbed texture (1024x1024)
+  const roadCan = document.createElement('canvas');
+  roadCan.width = 1024; roadCan.height = 1024;
+  const rdCtx = roadCan.getContext('2d');
+  rdCtx.fillStyle = '#1b1f27';
+  rdCtx.fillRect(0, 0, 1024, 1024);
+  // Subtle asphalt aggregate mottling
+  for (let i = 0; i < 2400; i++) {
+    const rx = (i * 197) % 1024;
+    const ry = (i * 353) % 1024;
+    const v = 22 + ((i * 29) % 18);
+    rdCtx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+    rdCtx.fillRect(rx, ry, 4 + (i % 5), 4 + (i % 5));
+  }
+  // Map 180m x 180m plane centered at (0, 0): world x -> u=(x+90)/180*1024, world z -> v=(z+90)/180*1024
+  const wxToPx = (wx) => ((wx + 90) / 180) * 1024;
+  const wzToPy = (wz) => ((wz + 90) / 180) * 1024;
+  // Darker roadbed corridors for Harumi-dori (z in [9.5, 27.5]) & Suzuran-dori (x in [13.5, 23.5])
+  rdCtx.fillStyle = '#151820';
+  rdCtx.fillRect(0, wzToPy(9.5), 1024, wzToPy(27.5) - wzToPy(9.5));
+  rdCtx.fillRect(wxToPx(13.5), 0, wxToPx(23.5) - wxToPx(13.5), 1024);
+  // Harumi-dori double yellow center line (z = 18.5)
+  rdCtx.fillStyle = '#b9933c';
+  rdCtx.fillRect(0, wzToPy(18.25), 1024, 2.2);
+  rdCtx.fillRect(0, wzToPy(18.75), 1024, 2.2);
+  // Dashed white lane dividers on Harumi-dori (z = 13.8 and z = 23.2)
+  rdCtx.fillStyle = '#9aa4b2';
+  for (let wx = -86; wx < 86; wx += 8.5) {
+    if (wx > 10 && wx < 27) continue; // clear intersection box
+    rdCtx.fillRect(wxToPx(wx), wzToPy(13.8), 22, 1.8);
+    rdCtx.fillRect(wxToPx(wx), wzToPy(23.2), 22, 1.8);
+  }
+  // Zebra crosswalk across Harumi-dori (x = 9..13) & Suzuran-dori (z = 5..9)
+  rdCtx.fillStyle = '#aeb6c2';
+  for (let wz = 10.6; wz < 26.8; wz += 1.45) {
+    rdCtx.fillRect(wxToPx(9.2), wzToPy(wz), wxToPx(12.6) - wxToPx(9.2), 4.2);
+  }
+  for (let wx = 14.3; wx < 22.8; wx += 1.35) {
+    rdCtx.fillRect(wxToPx(wx), wzToPy(5.8), 3.6, wzToPy(9.0) - wzToPy(5.8));
+  }
+  const roadTex = new THREE.CanvasTexture(roadCan);
+  roadTex.generateMipmaps = true;
+  roadTex.minFilter = THREE.LinearMipmapLinearFilter;
+  roadTex.magFilter = THREE.LinearFilter;
+  roadTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadTex,
+    color: 0xffffff,
+    roughness: 0.78,
+    metalness: 0.08,
+  });
+  const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), roadMat);
+  roadMesh.rotation.x = -Math.PI * 0.5;
+  roadMesh.position.y = -27.62;
+  roadMesh.userData.noShadowCast = true;
+  gStreetscape.add(roadMesh);
+
+  // Granite sidewalk plinths & curbs around Ginza Fujikoshi block and opposite avenues
+  const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x3b4049, roughness: 0.84, metalness: 0.06 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x5c626d, roughness: 0.76, metalness: 0.08 });
+  const addWalk = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.userData.noShadowCast = true;
+    gStreetscape.add(m);
+  };
+  // Fujikoshi block sidewalk apron
+  addWalk(23.2, 0.18, 22.8, 2.0, -27.53, -2.0, sidewalkMat);
+  addWalk(23.4, 0.20, 0.28, 2.0, -27.52, 9.40, curbMat);
+  addWalk(0.28, 0.20, 22.8, 13.60, -27.52, -2.0, curbMat);
+  // Opposite Harumi-dori south sidewalk & east Suzuran-dori sidewalk
+  addWalk(120.0, 0.18, 10.0, 0.0, -27.53, 32.5, sidewalkMat);
+  addWalk(120.0, 0.20, 0.28, 0.0, -27.52, 27.5, curbMat);
+  addWalk(14.0, 0.18, 70.0, 30.5, -27.53, -26.0, sidewalkMat);
+  addWalk(0.28, 0.20, 70.0, 23.5, -27.52, -26.0, curbMat);
+
+  // 2) Vintage Ginza opal-glass globe streetlamps along Harumi-dori & Suzuran-dori
+  const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x1e252e, roughness: 0.45, metalness: 0.78 });
+  const lampGlobeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0d0,
+    emissive: 0xffc872,
+    emissiveIntensity: 1.45,
+    roughness: 0.22,
+    metalness: 0.05,
+  });
+  const lampCoords = [
+    [-7.2, 8.95], [-0.4, 8.95], [6.4, 8.95], [12.9, 8.95],
+    [13.1, 2.2], [13.1, -4.8], [13.1, -11.6],
+    [-8.0, 28.1], [6.0, 28.1], [20.0, 28.1],
+  ];
+  for (const [lx, lz] of lampCoords) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.11, 5.4, 8), lampPostMat);
+    post.position.set(lx, -27.44 + 2.7, lz);
+    gStreetscape.add(post);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), lampGlobeMat);
+    globe.position.set(lx, -27.44 + 5.55, lz);
+    globe.userData.noShadowCast = true;
+    gStreetscape.add(globe);
+  }
+
+  // 3) Procedural night-lit context building window facade texture
+  const ctxWinCan = document.createElement('canvas');
+  ctxWinCan.width = 256; ctxWinCan.height = 512;
+  const cw = ctxWinCan.getContext('2d');
+  cw.fillStyle = '#141923';
+  cw.fillRect(0, 0, 256, 512);
+  for (let row = 0; row < 16; row++) {
+    for (let col = 0; col < 8; col++) {
+      const h = (row * 31 + col * 17) % 11;
+      if (h < 5) {
+        cw.fillStyle = h % 2 === 0 ? '#ffd898' : '#cfe4ff';
+      } else {
+        cw.fillStyle = '#1b2333';
+      }
+      cw.fillRect(col * 32 + 5, row * 32 + 8, 22, 16);
+    }
+  }
+  const ctxWinTex = new THREE.CanvasTexture(ctxWinCan);
+  ctxWinTex.wrapS = ctxWinTex.wrapT = THREE.RepeatWrapping;
+  ctxWinTex.generateMipmaps = true;
+  ctxWinTex.minFilter = THREE.LinearMipmapLinearFilter;
+
+  const ctxBldgMat = new THREE.MeshStandardMaterial({
+    map: ctxWinTex,
+    emissiveMap: ctxWinTex,
+    emissive: 0xffe4b8,
+    emissiveIntensity: 0.42,
+    color: 0x2a3140,
+    roughness: 0.82,
+    metalness: 0.14,
+  });
+  const ctxRoofMat = new THREE.MeshStandardMaterial({ color: 0x1a1f29, roughness: 0.90, metalness: 0.06 });
+
+  const addContextBlock = (w, h, d, x, z, parent = gStreetscape) => {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      [ctxBldgMat, ctxBldgMat, ctxRoofMat, ctxRoofMat, ctxBldgMat, ctxBldgMat]
+    );
+    m.position.set(x, -27.62 + h * 0.5, z);
+    m.userData.noShadowCast = true;
+    parent.add(m);
+  };
+  // Surrounding Ginza 5-chome commercial blocks (placed outside +X/+Z camera sightlines)
+  addContextBlock(14, 24, 16, -21, -3);    // West neighbor along Harumi-dori
+  addContextBlock(20, 26, 16, -12, -34);   // North-west rear Ginza 4-5 chome block
+  addContextBlock(22, 25, 16, 16, -34);    // North-east rear Ginza 5-chome block
+  addContextBlock(16, 23, 18, 34, -16);    // East neighbor across Suzuran-dori
+  addContextBlock(22, 29, 18, 42, -42);    // Far east-north skyline block
+
+  // Ginza Wako Clock Tower silhouette (銀座和光, 1932) — Ginza 4-chome direction (-X/-Z)
+  const wakoMat = new THREE.MeshStandardMaterial({ color: 0x4b4843, roughness: 0.84, metalness: 0.08 });
+  const wakoClockMat = new THREE.MeshStandardMaterial({
+    color: 0xfff6dc,
+    emissive: 0xffd78c,
+    emissiveIntensity: 1.15,
+    roughness: 0.3,
+  });
+  const wakoBase = new THREE.Mesh(new THREE.BoxGeometry(18, 27, 16), wakoMat);
+  wakoBase.position.set(-52, -27.62 + 13.5, -42);
+  wakoBase.userData.noShadowCast = true;
+  gStreetscape.add(wakoBase);
+  const wakoTurret = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 11, 16), wakoMat);
+  wakoTurret.position.set(-52, -27.62 + 32.5, -42);
+  wakoTurret.userData.noShadowCast = true;
+  gStreetscape.add(wakoTurret);
+  const wakoClock = new THREE.Mesh(new THREE.CircleGeometry(1.75, 20), wakoClockMat);
+  wakoClock.position.set(-48.6, -27.62 + 33.4, -38.6);
+  wakoClock.rotation.y = Math.PI * 0.25;
+  wakoClock.userData.noShadowCast = true;
+  gStreetscape.add(wakoClock);
+
+  // San-ai Dream Center cylindrical glass-ring landmark (三愛ドリームセンター, 1963) — 1960s only
+  const sanaiGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x8cc8e8,
+    emissive: 0x88d4ff,
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+    metalness: 0.45,
+  });
+  const sanaiRingMat = new THREE.MeshStandardMaterial({ color: 0xced6de, roughness: 0.55, metalness: 0.25 });
+  const sanaiCrownMat = new THREE.MeshStandardMaterial({
+    color: 0xff5a6a,
+    emissive: 0xff3b52,
+    emissiveIntensity: 0.95,
+    roughness: 0.35,
+  });
+  const sanaiBody = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 29, 28), sanaiGlassMat);
+  sanaiBody.position.set(-34, -27.62 + 14.5, -24);
+  sanaiBody.userData.noShadowCast = true;
+  gStreet1960s.add(sanaiBody);
+  for (let f = 0; f < 9; f++) {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(6.36, 6.36, 0.55, 28), sanaiRingMat);
+    ring.position.set(-34, -27.62 + 3.0 + f * 3.1, -24);
+    ring.userData.noShadowCast = true;
+    gStreet1960s.add(ring);
+  }
+  const sanaiCrown = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 4.2, 24), sanaiCrownMat);
+  sanaiCrown.position.set(-34, -27.62 + 31.1, -24);
+  sanaiCrown.userData.noShadowCast = true;
+  gStreet1960s.add(sanaiCrown);
+
+  // Sukiyabashi / Sony Building modernist stepped block (1966) — 1960s only (placed -X/+Z, out of camera sightline)
+  addContextBlock(14, 30, 13, -36, 16, gStreet1960s);
+
+  // 4) Rainy Night ('rain') FX: glossy wet-asphalt/rooftop neon reflection pools + falling rain streaks
+  const poolCan = document.createElement('canvas');
+  poolCan.width = 256; poolCan.height = 256;
+  const pctx = poolCan.getContext('2d');
+  const pGrad = pctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+  pGrad.addColorStop(0.0, 'rgba(255,255,255,0.68)');
+  pGrad.addColorStop(0.45, 'rgba(255,255,255,0.24)');
+  pGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  pctx.fillStyle = pGrad;
+  pctx.fillRect(0, 0, 256, 256);
+  const poolTex = new THREE.CanvasTexture(poolCan);
+
+  const rainPoolMats = [];
+  const addReflectionPool = (w, d, x, y, z, hex, baseOp) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: poolTex,
+      color: hex,
+      transparent: true,
+      opacity: baseOp,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    mat.userData.baseOp = baseOp;
+    rainPoolMats.push(mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.position.set(x, y, z);
+    gRainFX.add(mesh);
+  };
+  // Wet Harumi-dori & Suzuran-dori neon reflections
+  addReflectionPool(18.0, 9.5, 1.5, -27.58, 15.8, 0xff3b4d, 0.34);
+  addReflectionPool(22.0, 7.5, -3.0, -27.58, 20.5, 0x9cf7dc, 0.28);
+  addReflectionPool(14.0, 12.0, 17.5, -27.58, 11.5, 0xffc470, 0.26);
+  addReflectionPool(10.0, 14.0, 18.2, -27.58, -2.5, 0x9cf7dc, 0.22);
+  // Rooftop rain puddles reflecting the globe overhead
+  addReflectionPool(7.2, 6.4, -1.2, 0.014, 2.4, 0xff4052, 0.28);
+  addReflectionPool(8.5, 5.8, 2.6, 0.014, -1.8, 0xa8ffe4, 0.24);
+
+  // Lightweight animated falling rain streaks (420 diagonal line segments)
+  const RAIN_COUNT = 420;
+  const rainPos = new Float32Array(RAIN_COUNT * 6);
+  const rainSeeds = new Float32Array(RAIN_COUNT * 4); // x0, y0, z0, speed
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    const s1 = ((i * 73856093) % 10000) / 10000;
+    const s2 = ((i * 19349663) % 10000) / 10000;
+    const s3 = ((i * 83492791) % 10000) / 10000;
+    const s4 = ((i * 2971215073) % 1000) / 1000;
+    const rx = (s1 - 0.5) * 54.0 + 1.5;
+    const ry = -26.0 + s2 * 56.0;
+    const rz = (s3 - 0.5) * 54.0 + 2.0;
+    const spd = 22.0 + s4 * 10.0;
+    rainSeeds[i * 4 + 0] = rx;
+    rainSeeds[i * 4 + 1] = ry;
+    rainSeeds[i * 4 + 2] = rz;
+    rainSeeds[i * 4 + 3] = spd;
+    rainPos[i * 6 + 0] = rx;
+    rainPos[i * 6 + 1] = ry;
+    rainPos[i * 6 + 2] = rz;
+    rainPos[i * 6 + 3] = rx - 0.14;
+    rainPos[i * 6 + 4] = ry - 1.15;
+    rainPos[i * 6 + 5] = rz + 0.08;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainMat = new THREE.LineBasicMaterial({
+    color: 0xa8c8f0,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+  gRainFX.add(rainLines);
+  gRainFX.visible = false;
+
   function setEra(era) {
     const is53 = (era === '1953');
     gBldg1953.visible = is53;
     gBldg1960s.visible = !is53;
+    gStreet1960s.visible = !is53;
   }
   setEra('1960s');
 
   function updateEnv(mode) {
-    if (mode === 'night') {
+    const isRain = (mode === 'rain');
+    gRainFX.visible = isRain;
+    if (mode === 'night' || isRain) {
       bldgWinLitMat.emissiveIntensity = 0.72;
       bldgSideWinLitMat.emissiveIntensity = 0.72;
       bldgSignFaceMat.emissiveIntensity = 0.38;
       bldgFasciaMat.emissiveIntensity = 0.28;
-      bldgSignNeonMat.emissiveIntensity = 0.86;
+      bldgSignNeonMat.emissiveIntensity = isRain ? 0.96 : 0.86;
+      lampGlobeMat.emissiveIntensity = isRain ? 1.65 : 1.45;
+      ctxBldgMat.emissiveIntensity = 0.42;
+      wakoClockMat.emissiveIntensity = 1.15;
+      sanaiGlassMat.emissiveIntensity = isRain ? 0.68 : 0.55;
+      sanaiCrownMat.emissiveIntensity = isRain ? 1.10 : 0.95;
+      roadMat.roughness = isRain ? 0.14 : 0.78;
+      roadMat.metalness = isRain ? 0.34 : 0.08;
+      bldgRoofMat.roughness = isRain ? 0.22 : 0.90;
+      bldgRoofMat.metalness = isRain ? 0.18 : 0.04;
     } else if (mode === 'dusk') {
       bldgWinLitMat.emissiveIntensity = 0.48;
       bldgSideWinLitMat.emissiveIntensity = 0.48;
       bldgSignFaceMat.emissiveIntensity = 0.22;
       bldgFasciaMat.emissiveIntensity = 0.16;
       bldgSignNeonMat.emissiveIntensity = 0.85;
+      lampGlobeMat.emissiveIntensity = 0.95;
+      ctxBldgMat.emissiveIntensity = 0.24;
+      wakoClockMat.emissiveIntensity = 0.75;
+      sanaiGlassMat.emissiveIntensity = 0.32;
+      sanaiCrownMat.emissiveIntensity = 0.65;
+      roadMat.roughness = 0.78;
+      roadMat.metalness = 0.08;
+      bldgRoofMat.roughness = 0.90;
+      bldgRoofMat.metalness = 0.04;
     } else {
       bldgWinLitMat.emissiveIntensity = 0.05;
       bldgSideWinLitMat.emissiveIntensity = 0.05;
       bldgSignFaceMat.emissiveIntensity = 0.02;
       bldgFasciaMat.emissiveIntensity = 0.02;
       bldgSignNeonMat.emissiveIntensity = 0.12;
+      lampGlobeMat.emissiveIntensity = 0.08;
+      ctxBldgMat.emissiveIntensity = 0.04;
+      wakoClockMat.emissiveIntensity = 0.08;
+      sanaiGlassMat.emissiveIntensity = 0.06;
+      sanaiCrownMat.emissiveIntensity = 0.10;
+      roadMat.roughness = 0.82;
+      roadMat.metalness = 0.05;
+      bldgRoofMat.roughness = 0.90;
+      bldgRoofMat.metalness = 0.04;
+    }
+  }
+
+  function updateRain(dt, t) {
+    if (!gRainFX.visible) return;
+    const pos = rainGeo.attributes.position.array;
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const rx = rainSeeds[i * 4 + 0];
+      const y0 = rainSeeds[i * 4 + 1];
+      const rz = rainSeeds[i * 4 + 2];
+      const spd = rainSeeds[i * 4 + 3];
+      // Deterministic modular fall in [-26, +30] (span = 56m)
+      const rel = ((y0 - t * spd + 26.0) % 56.0 + 56.0) % 56.0;
+      const ry = rel - 26.0;
+      pos[i * 6 + 0] = rx;
+      pos[i * 6 + 1] = ry;
+      pos[i * 6 + 2] = rz;
+      pos[i * 6 + 3] = rx - 0.14;
+      pos[i * 6 + 4] = ry - 1.15;
+      pos[i * 6 + 5] = rz + 0.08;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    for (let j = 0; j < rainPoolMats.length; j++) {
+      const m = rainPoolMats[j];
+      m.opacity = m.userData.baseOp * (0.88 + 0.12 * Math.sin(t * 2.8 + j * 1.7));
     }
   }
 
@@ -590,5 +936,5 @@ export function buildFujikoshiBuilding(ctx) {
     }
   }
 
-  return { updateEnv, updateLOD, setEra };
+  return { updateEnv, updateLOD, setEra, updateRain };
 }
