@@ -113,9 +113,42 @@ export function createMaterials() {
         ctx.fillRect(x, y, 1.0 + rnd() * 2.2, h);
       }
     });
-    return { steelRough, steelPatina, letterRain };
+    // Procedural horizontal neon-rung micro-stripe emissive map (M-10: prevents flat lightbox at mid/far LOD)
+    function makeRungStripeTex(repeatY) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5a5a5a';
+      ctx.fillRect(0, 0, 64, 256);
+      const bands = 8;
+      const pitch = 256 / bands;
+      for (let b = 0; b < bands; b++) {
+        const y0 = b * pitch;
+        const g = ctx.createLinearGradient(0, y0, 0, y0 + pitch);
+        g.addColorStop(0.00, '#444444');
+        g.addColorStop(0.24, '#8c8c8c');
+        g.addColorStop(0.50, '#ffffff');
+        g.addColorStop(0.76, '#8c8c8c');
+        g.addColorStop(1.00, '#444444');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y0, 64, pitch);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+    const rungStripeTex = makeRungStripeTex(7.5);
+    const bandRowStripeTex = makeRungStripeTex(1.375); // 8 bands * 1.375 = 11 equatorial rows
+
+    return { steelRough, steelPatina, letterRain, rungStripeTex, bandRowStripeTex };
   }
   const weatherTex = buildProceduralWeatherTextures();
+  mats.stripeWhite1960s.emissiveMap = weatherTex.rungStripeTex;
+  mats.stripeTeal1960s.emissiveMap = weatherTex.rungStripeTex;
+  mats.bandDrumWhite1960s.emissiveMap = weatherTex.bandRowStripeTex;
 
   function applyWeathering(enabled) {
     const steelTargets = [
@@ -146,17 +179,48 @@ export function createMaterials() {
   }
 
   const neonMatPool = [];
+  function attachNeonFresnelShader(mat, uNeonLit, uIsClear) {
+    mat.customProgramCacheKey = () => 'morinaga-neon-fresnel-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNeonLit = uNeonLit;
+      shader.uniforms.uIsClear = uIsClear;
+      shader.fragmentShader =
+        'uniform float uNeonLit;\nuniform float uIsClear;\n' +
+        shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          {
+            float neonNdotV = clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0);
+            float plasmaCore = pow(neonNdotV, 2.25);
+            float wallProfile = 0.66 + 0.48 * neonNdotV;
+            float peakCh = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
+            vec3 hotCore = vec3(peakCh * 1.38);
+            totalEmissiveRadiance = mix(totalEmissiveRadiance * wallProfile, hotCore, plasmaCore * 0.40 * uNeonLit);
+            // Subtle glossy Fresnel rim contrast on unlit clear lead glass
+            float unlitFresnel = pow(1.0 - neonNdotV, 3.0) * (1.0 - uNeonLit) * uIsClear;
+            diffuseColor.rgb += vec3(0.16, 0.20, 0.26) * unlitFresnel;
+          }`
+        );
+    };
+  }
+
   function makeNeonMaterial(photoHex, sevenHex = photoHex) {
     const spec = getUnlitGlassSpec(photoHex);
-    const m = new THREE.MeshStandardMaterial({
+    const uNeonLit = { value: 1.0 };
+    const uIsClear = { value: spec.clear ? 1.0 : 0.0 };
+    const m = new THREE.MeshPhysicalMaterial({
       color: photoHex,
       emissive: photoHex,
       emissiveIntensity: 2.2,
-      roughness: spec.clear ? 0.06 : 0.12,
-      metalness: 0.04,
+      roughness: spec.clear ? 0.05 : 0.11,
+      metalness: 0.03,
+      clearcoat: 1.0,
+      clearcoatRoughness: spec.clear ? 0.04 : 0.10,
+      reflectivity: 0.92,
       transparent: spec.clear,
       opacity: 1.0,
     });
+    attachNeonFresnelShader(m, uNeonLit, uIsClear);
     const glow = new THREE.MeshBasicMaterial({
       color: photoHex,
       transparent: true,
@@ -175,6 +239,8 @@ export function createMaterials() {
       litColor: new THREE.Color(photoHex),
       unlitColor: new THREE.Color(spec.unlit),
       isClear: spec.clear,
+      uNeonLit,
+      uIsClear,
       microVar,
       phaseSeed: (idx * 1.73) % 6.28,
     };
@@ -192,6 +258,7 @@ export function createMaterials() {
       pair.litColor.setHex(hex);
       pair.unlitColor.setHex(spec.unlit);
       pair.isClear = spec.clear;
+      if (pair.uIsClear) pair.uIsClear.value = spec.clear ? 1.0 : 0.0;
       pair.core.emissive.setHex(hex);
       pair.core.color.setHex(hex);
       pair.core.roughness = spec.clear ? 0.06 : 0.12;

@@ -65,6 +65,9 @@ export function createFlasherController(ctx) {
       );
       pair.core.emissiveIntensity = (isRedTube ? 2.05 : 2.35) * emissiveBoost * f * dayScale;
       pair.glow.opacity = glowBase * (isRedTube ? 1.55 : 1.0) * f;
+      if (pair.uNeonLit) {
+        pair.uNeonLit.value = Math.min(1.0, Math.max(0.0, f * dayScale));
+      }
       if (pair.unlitColor && pair.litColor) {
         const litMix = Math.min(1.0, f * (envMode === 'day' ? 0.55 : 1.15));
         pair.core.color.copy(pair.unlitColor).lerp(pair.litColor, litMix);
@@ -194,8 +197,8 @@ export function createFlasherController(ctx) {
 
       // Distance-based anti-Moiré LOD: smoothly cross-fade sub-pixel horizontal neon rungs &
       // 11-row equatorial tubes into continuous emissive surfaces when zoomed out (zero Moiré/flicker).
-      const rungLod = THREE.MathUtils.smoothstep(cameraRadius, 32, 58);
-      const bandRowLod = THREE.MathUtils.smoothstep(cameraRadius, 34, 60);
+      const rungLod = THREE.MathUtils.smoothstep(cameraRadius, 38, 68);
+      const bandRowLod = THREE.MathUtils.smoothstep(cameraRadius, 40, 70);
       const showRungs = rungLod < 0.98;
       const showBandRows = bandRowLod < 0.98;
 
