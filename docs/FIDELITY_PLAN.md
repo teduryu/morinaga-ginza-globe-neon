@@ -11,7 +11,7 @@
 
 ## 進捗サマリー
 
-- **完了**: 8 / 28 (`M-01`〜`M-08`)
+- **完了**: 10 / 28 (`M-01`〜`M-10`)
 - **Phase 1 完了**: `ADR-001`・`ADR-002`・`ADR-003` すべて `ACCEPTED`（案A採用）
 - **次フェーズ**: Phase 2（PR #14〜#16相当：HDRブルーム・ネオン光学シェーダー・シャドウ＆動的バウンス光）
 
@@ -27,8 +27,8 @@
 | **M-06** | Phase 0 | PR #11 | `VERIFIED` | 未使用コード・誤引数名・古いコメントの整理 (`rimRed`, `'★'`, `merPalette`, `accentIntensity`) | `src/builders/globe.js`, `lettering.js`, `truss.js`, `core/renderer.js`, `controls/flasher.js`, `main.js` | デッドコードが除去され、1953/1960s双方の動作と検証スクリプトに影響がない |
 | **M-07** | Phase 2 | PR #14 | `VERIFIED` | `rtScene`/`rtBright`/`rtBlurA/B` の `HalfFloatType` HDR化と正規ACESトーンマッピング | `src/core/renderer.js` | `emissiveIntensity > 1.0` がクランプされずブルーム抽出され、非対応GPUでは自動フォールバック |
 | **M-08** | Phase 2 | PR #14 | `VERIFIED` | 単色背景から水平線光害グラデーション＋大気散乱スカイドームへの刷新 | `src/core/renderer.js` | 夜景・夕景・昼間の3モードで自然な空のグラデーションが描画される |
-| **M-09** | Phase 2 | PR #13 | `TODO` | ネオン管の視線角フレネル光学シェーダー（白飛び芯→彩度壁）と消灯clearcoatガラス表現 | `src/core/materials.js`, `src/core/geometry.js` | 点灯時は白芯＋色壁、消灯時はクリア/蛍光体ガラスの光沢差が近接で確認できる |
-| **M-10** | Phase 2 | PR #13 | `TODO` | 1960年代中距離LOD (`radius 32〜60m`) のベタ発光化を緩和する縞/粒状シェーダー | `src/controls/flasher.js`, `src/core/materials.js` | デフォルト `bldg` 画角 (`radius=56`) でもネオン管の縞感・キラめきが維持される |
+| **M-09** | Phase 2 | PR #15 | `VERIFIED` | ネオン管の視線角フレネル光学シェーダー（白飛び芯→彩度壁）と消灯clearcoatガラス表現 | `src/core/materials.js`, `src/core/geometry.js` | 点灯時は白芯＋色壁、消灯時はクリア/蛍光体ガラスの光沢差が近接で確認できる |
+| **M-10** | Phase 2 | PR #15 | `VERIFIED` | 1960年代中距離LOD (`radius 32〜60m`) のベタ発光化を緩和する縞/粒状シェーダー | `src/controls/flasher.js`, `src/core/materials.js` | デフォルト `bldg` 画角 (`radius=56`) でもネオン管の縞感・キラめきが維持される |
 | **M-11** | Phase 2 | PR #14 | `TODO` | `renderer.shadowMap.enabled = true` と鉄骨・屋上へのソフトシャドウ導入 | `src/core/renderer.js`, `src/builders/*` | 昼間・夕景・夜景でシャドウアクネなくトラスと屋上に影が落ちる |
 | **M-12** | Phase 2 | PR #14 | `TODO` | フェーズ連動の外部動的色バウンス光源群（トラス・リブ・屋上パラペットへの照り返し） | `src/core/renderer.js`, `src/controls/flasher.js` | 1960年代Phase 2消灯・Phase 3アンバー切替に応じて屋上と鉄骨の反射色が変化する |
 | **M-13** | Phase 3 | PR #15 | `TODO` | 1960年代版2,976本水平ネオン段への3段笠碍子＆電極ブーツのインスタンシング配置 | `src/builders/globe1960s.js` | 近接時に水平ネオン管が宙に浮いておらず、LOD制御でFPS低下を抑える |
